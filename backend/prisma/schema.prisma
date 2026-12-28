@@ -1,0 +1,420 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  BILLING
+  VIEWER
+}
+
+model User {
+  id           String          @id @default(uuid()) @db.Uuid
+  username     String          @unique @db.VarChar(40)
+  displayName  String          @db.VarChar(80)
+  passwordHash String
+  role         Role
+  active       Boolean         @default(true)
+  version      Int             @default(1)
+  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @db.Timestamptz(3)
+  sessions     Session[]
+  movements    StockMovement[]
+  events       AuditEvent[]
+
+  @@map("users")
+}
+
+model Session {
+  id          String          @id @default(uuid()) @db.Uuid
+  userId      String          @db.Uuid
+  user        User            @relation(fields: [userId], references: [id])
+  device      String          @db.VarChar(80)
+  refreshHash String          @unique
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  lastUsedAt  DateTime        @default(now()) @db.Timestamptz(3)
+  expiresAt   DateTime        @db.Timestamptz(3)
+  revokedAt   DateTime?       @db.Timestamptz(3)
+  movements   StockMovement[]
+  events      AuditEvent[]
+
+  @@index([userId, revokedAt])
+  @@map("sessions")
+}
+
+model Category {
+  id        String     @id @default(uuid()) @db.Uuid
+  name      String     @db.VarChar(80)
+  nameKey   String
+  parentId  String?    @db.Uuid
+  parent    Category?  @relation("Children", fields: [parentId], references: [id], onDelete: Restrict)
+  children  Category[] @relation("Children")
+  products  Product[]
+  version   Int        @default(1)
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(3)
+
+  @@unique([parentId, nameKey])
+  @@map("categories")
+}
+
+model Product {
+  id             String          @id @default(uuid()) @db.Uuid
+  sku            String          @unique @db.VarChar(40)
+  name           String          @db.VarChar(120)
+  nameKey        String          @unique
+  brand          String?         @db.VarChar(80)
+  description    String?         @db.VarChar(500)
+  categoryId     String?         @db.Uuid
+  category       Category?       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  baseUnit       String          @db.VarChar(24)
+  barcode        String?         @unique @db.VarChar(80)
+  hsn            String?         @db.VarChar(8)
+  gstBps         Int?
+  inclusive      Boolean         @default(false)
+  aliases        ProductAlias[]
+  packs          ProductPack[]
+  rates          ProductRate[]
+  photos         ProductPhoto[]
+  history        ProductPrice[]
+  stock          Int             @default(0)
+  minStock       Int             @default(0)
+  purchasePaise  Int
+  sellingPaise   Int
+  wholesalePaise Int
+  active         Boolean         @default(true)
+  version        Int             @default(1)
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
+  movements      StockMovement[]
+
+  @@index([categoryId])
+  @@index([active, nameKey])
+  @@map("products")
+}
+
+model ProductAlias {
+  key       String  @id
+  label     String  @db.VarChar(120)
+  kind      String
+  productId String  @db.Uuid
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@index([productId])
+  @@map("product_aliases")
+}
+
+model ProductPack {
+  productId String  @db.Uuid
+  product   Product @relation(fields: [productId], references: [id])
+  unit      String  @db.VarChar(24)
+  factor    Int
+
+  @@id([productId, unit])
+  @@map("product_packs")
+}
+
+model ProductRate {
+  productId  String  @db.Uuid
+  product    Product @relation(fields: [productId], references: [id])
+  unit       String  @db.VarChar(24)
+  retailer   String  @default("") @db.VarChar(80)
+  minimum    Int
+  pricePaise Int
+
+  @@id([productId, unit, retailer, minimum])
+  @@map("product_rates")
+}
+
+model ProductPrice {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @db.Uuid
+  product   Product  @relation(fields: [productId], references: [id])
+  snapshot  Json
+  userId    String?  @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([productId, createdAt])
+  @@map("price_history")
+}
+
+model ProductPhoto {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @db.Uuid
+  product   Product  @relation(fields: [productId], references: [id])
+  data      Bytes
+  thumb     String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([productId])
+  @@map("product_images")
+}
+
+model StockMovement {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @db.Uuid
+  product   Product  @relation(fields: [productId], references: [id])
+  delta     Int
+  reason    String
+  reference String
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  sessionId String   @db.Uuid
+  session   Session  @relation(fields: [sessionId], references: [id])
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([productId, reason, reference])
+  @@index([productId, createdAt])
+  @@map("stock_movements")
+}
+
+model AuditEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  sessionId String?  @db.Uuid
+  session   Session? @relation(fields: [sessionId], references: [id])
+  action    String
+  entityId  String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([entityId, createdAt])
+  @@map("audit_events")
+}
+
+model Customer {
+  id                  String        @id @default(uuid()) @db.Uuid
+  name                String        @db.VarChar(120)
+  code                String        @unique @db.VarChar(80)
+  ownerName           String?       @db.VarChar(80)
+  phone               String?       @db.VarChar(20)
+  gstin               String?       @db.VarChar(15)
+  address             String?       @db.VarChar(250)
+  creditLimitPaise    Int           @default(0)
+  openingBalancePaise Int           @default(0)
+  version             Int           @default(1)
+  createdAt           DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
+  invoices            Invoice[]
+  ledgerEntries       LedgerEntry[]
+
+  @@map("customers")
+}
+
+model Invoice {
+  id           String        @id @db.Uuid
+  number       Int           @unique @default(autoincrement())
+  requestHash  String
+  userId       String        @db.Uuid
+  sessionId    String        @db.Uuid
+  customerId   String?       @db.Uuid
+  customer     Customer?     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  totalPaise   Int
+  duePaise     Int
+  dueDate      DateTime?     @db.Timestamptz(3)
+  status       String        @default("POSTED")
+  cancelledAt  DateTime?     @db.Timestamptz(3)
+  cancelReason String?       @db.VarChar(250)
+  details      Json
+  costs        Json
+  payments     Receipt[]
+  returns      SalesReturn[]
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([customerId, createdAt])
+  @@map("invoices")
+}
+
+model Receipt {
+  id          String   @id @db.Uuid
+  invoiceId   String   @db.Uuid
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id])
+  userId      String   @db.Uuid
+  sessionId   String   @db.Uuid
+  amountPaise Int
+  method      String
+  reference   String?  @db.VarChar(80)
+  notes       String?  @db.VarChar(200)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([invoiceId])
+  @@map("receipts")
+}
+
+model SalesReturn {
+  id         String   @id @db.Uuid
+  invoiceId  String   @db.Uuid
+  invoice    Invoice  @relation(fields: [invoiceId], references: [id])
+  userId     String   @db.Uuid
+  sessionId  String   @db.Uuid
+  totalPaise Int
+  reason     String   @db.VarChar(250)
+  details    Json
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([invoiceId])
+  @@map("sales_returns")
+}
+
+model Supplier {
+  id                  String            @id @default(uuid()) @db.Uuid
+  name                String            @db.VarChar(120)
+  code                String            @unique @db.VarChar(80)
+  contactName         String?           @db.VarChar(80)
+  phone               String?           @db.VarChar(20)
+  gstin               String?           @db.VarChar(15)
+  address             String?           @db.VarChar(250)
+  openingBalancePaise Int               @default(0)
+  version             Int               @default(1)
+  createdAt           DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  purchases           Purchase[]
+  payments            SupplierPayment[]
+  ledgerEntries       LedgerEntry[]
+
+  @@map("suppliers")
+}
+
+model Purchase {
+  id              String            @id @db.Uuid
+  number          Int               @unique @default(autoincrement())
+  supplierInvoice String?           @db.VarChar(60)
+  supplierId      String            @db.Uuid
+  supplier        Supplier          @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  userId          String            @db.Uuid
+  sessionId       String            @db.Uuid
+  totalPaise      Int
+  duePaise        Int
+  details         Json
+  payments        SupplierPayment[]
+  returns         PurchaseReturn[]
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([supplierId, createdAt])
+  @@map("purchases")
+}
+
+model SupplierPayment {
+  id          String    @id @db.Uuid
+  supplierId  String    @db.Uuid
+  supplier    Supplier  @relation(fields: [supplierId], references: [id])
+  purchaseId  String?   @db.Uuid
+  purchase    Purchase? @relation(fields: [purchaseId], references: [id])
+  userId      String    @db.Uuid
+  sessionId   String    @db.Uuid
+  amountPaise Int
+  method      String
+  notes       String?   @db.VarChar(200)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([supplierId, createdAt])
+  @@index([purchaseId])
+  @@map("supplier_payments")
+}
+
+model PurchaseReturn {
+  id         String   @id @db.Uuid
+  purchaseId String   @db.Uuid
+  purchase   Purchase @relation(fields: [purchaseId], references: [id])
+  userId     String   @db.Uuid
+  sessionId  String   @db.Uuid
+  totalPaise Int
+  reason     String   @db.VarChar(250)
+  details    Json
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([purchaseId])
+  @@map("purchase_returns")
+}
+
+model LedgerEntry {
+  id          String    @id @default(uuid()) @db.Uuid
+  partyType   String
+  customerId  String?   @db.Uuid
+  customer    Customer? @relation(fields: [customerId], references: [id])
+  supplierId  String?   @db.Uuid
+  supplier    Supplier? @relation(fields: [supplierId], references: [id])
+  entryType   String
+  referenceId String    @db.Uuid
+  debitPaise  Int       @default(0)
+  creditPaise Int       @default(0)
+  note        String?   @db.VarChar(250)
+  userId      String    @db.Uuid
+  sessionId   String    @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([customerId, createdAt])
+  @@index([supplierId, createdAt])
+  @@map("ledger_entries")
+}
+
+model Expense {
+  id          String   @id @default(uuid()) @db.Uuid
+  category    String
+  amountPaise Int
+  expenseDate DateTime @db.Timestamptz(3)
+  method      String
+  description String   @db.VarChar(250)
+  receiptData Bytes?
+  userId      String   @db.Uuid
+  sessionId   String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([expenseDate])
+  @@index([category, expenseDate])
+  @@map("expenses")
+}
+
+model NotificationPreference {
+  userId            String   @id @db.Uuid
+  lowStock          Boolean  @default(true)
+  outOfStock        Boolean  @default(true)
+  customerReminders Boolean  @default(true)
+  supplierReminders Boolean  @default(true)
+  syncFailures      Boolean  @default(true)
+  dailySummary      Boolean  @default(true)
+  updatedAt         DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@map("notification_preferences")
+}
+
+model SyncLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  sessionId String   @db.Uuid
+  device    String   @db.VarChar(80)
+  invoiceId String   @db.Uuid
+  status    String   @db.VarChar(20)
+  message   String?  @db.VarChar(250)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("sync_logs")
+}
+
+model BusinessSettings {
+  id               Int      @id @default(1)
+  shopName         String   @default("Yash Stores") @db.VarChar(120)
+  address          String?  @db.VarChar(250)
+  phone            String?  @db.VarChar(20)
+  email            String?  @db.VarChar(120)
+  website          String?  @db.VarChar(120)
+  gstin            String?  @db.VarChar(15)
+  defaultTermsDays Int      @default(15)
+  invoiceTemplate  String   @default("CLASSIC") @db.VarChar(20)
+  updatedAt        DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@map("business_settings")
+}

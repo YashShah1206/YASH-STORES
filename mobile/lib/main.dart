@@ -1,0 +1,293 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import 'api.dart';
+import 'catalog.dart';
+import 'overview.dart';
+import 'billing.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const ProviderScope(child: StoreApp()));
+}
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final api = ref.watch(apiProvider);
+  final router = GoRouter(
+    refreshListenable: api,
+    initialLocation: '/login',
+    redirect: (context, state) {
+      if (api.user == null) return state.uri.path == '/login' ? null : '/login';
+      if (state.uri.path == '/login') {
+        return '/home';
+      }
+      return null;
+    },
+    routes: [
+      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      for (final path in ['/home', '/products', '/stock', '/settings'])
+        GoRoute(path: path, builder: (_, _) => Home(path)),
+    ],
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
+
+class StoreApp extends ConsumerWidget {
+  const StoreApp({super.key});
+
+  ThemeData theme(Brightness brightness) {
+    final colors = ColorScheme.fromSeed(seedColor: const Color(0xff00695c), brightness: brightness);
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: colors,
+      scaffoldBackgroundColor: colors.surfaceContainerLowest,
+      appBarTheme: AppBarThemeData(backgroundColor: colors.surfaceContainerLowest),
+      inputDecorationTheme: const InputDecorationThemeData(border: OutlineInputBorder()),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 52),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
+    title: 'Yash Stores',
+    debugShowCheckedModeBanner: false,
+    theme: theme(Brightness.light),
+    darkTheme: theme(Brightness.dark),
+    routerConfig: ref.watch(routerProvider),
+  );
+}
+
+class LoginScreen extends ConsumerStatefulWidget {
+  const LoginScreen({super.key});
+  @override
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends ConsumerState<LoginScreen> {
+  final username = TextEditingController();
+  final password = TextEditingController();
+  final device = TextEditingController(text: 'Android phone');
+  bool busy = true;
+  bool obscure = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    restore();
+  }
+
+  Future<void> restore() async {
+    try {
+      await ref.read(apiProvider).restore();
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> login() async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await ref.read(apiProvider).login(username.text, password.text, device.text);
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    username.dispose();
+    password.dispose();
+    device.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(26),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: CircleAvatar(
+                      radius: 32,
+                      backgroundColor: theme.colorScheme.primary,
+                      child: Icon(
+                        Icons.storefront_rounded,
+                        color: theme.colorScheme.onPrimary,
+                        size: 34,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Yash Stores',
+                    style: theme.textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text('Sign in to your shared shop catalogue.'),
+                  const SizedBox(height: 32),
+                  TextField(
+                    controller: username,
+                    autocorrect: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Username',
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: password,
+                    obscureText: obscure,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        onPressed: () => setState(() => obscure = !obscure),
+                        icon: Icon(
+                          obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: device,
+                    decoration: const InputDecoration(
+                      labelText: 'Device name',
+                      prefixIcon: Icon(Icons.phone_android),
+                    ),
+                    onSubmitted: (_) => login(),
+                  ),
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: Text(error!, style: TextStyle(color: theme.colorScheme.error)),
+                    ),
+                  const SizedBox(height: 24),
+                  FilledButton(
+                    onPressed: busy ? null : login,
+                    child: busy
+                        ? const SizedBox.square(
+                            dimension: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Sign in'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class Home extends ConsumerWidget {
+  const Home(this.path, {super.key});
+  final String path;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final api = ref.watch(apiProvider);
+    final user = api.user;
+    if (user == null) return const SizedBox.shrink();
+    final paths = ['/home', '/products', '/billing', '/stock', '/settings'];
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          const {
+            '/home': 'Yash Stores',
+            '/products': 'Products',
+            '/stock': 'Inventory',
+            '/settings': 'Settings',
+          }[path]!,
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Account',
+            icon: const Icon(Icons.account_circle_outlined),
+            onPressed: () async {
+              final confirm = await showDialog<bool>(
+                context: context,
+                builder: (dialog) => AlertDialog(
+                  title: Text(user.name),
+                  content: Text('@${user.username}  ·  ${user.role}\n\nSign out of this phone?'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(dialog, true),
+                      child: const Text('Sign out'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirm == true && context.mounted) {
+                final messenger = ScaffoldMessenger.of(context);
+                try {
+                  await api.logout();
+                } catch (_) {
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text('Signed out here. Server revocation could not be confirmed.'),
+                    ),
+                  );
+                }
+              }
+            },
+          ),
+        ],
+      ),
+      body: switch (path) {
+        '/home' => const Overview(),
+        '/stock' => const CatalogScreen(inventory: true),
+        '/settings' => const SettingsScreen(),
+        _ => const CatalogScreen(),
+      },
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: paths.indexOf(path),
+        onDestinationSelected: (index) {
+          if (paths[index] == '/billing') {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const BillingScreen()));
+          } else {
+            context.go(paths[index]);
+          }
+        },
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'Products'),
+          NavigationDestination(icon: Icon(Icons.point_of_sale_rounded), label: 'Billing'),
+          NavigationDestination(icon: Icon(Icons.shelves), label: 'Stock'),
+          NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Settings'),
+        ],
+      ),
+    );
+  }
+}

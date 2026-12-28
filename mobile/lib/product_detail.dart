@@ -1,0 +1,460 @@
+import 'dart:convert';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+import 'api.dart';
+import 'catalog.dart';
+import 'domain.dart';
+import 'product_form.dart';
+import 'shared.dart';
+
+String localDate(String raw) {
+  final t = DateTime.parse(raw).toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(t.day)}/${two(t.month)}/${t.year}   ${two(t.hour)}:${two(t.minute)}';
+}
+
+class ProductIcon extends StatelessWidget {
+  const ProductIcon(this.product, {super.key, this.size = 56});
+  final Product product;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: SizedBox.square(
+        dimension: size,
+        child: product.photos.isEmpty
+            ? ColoredBox(
+                color: colors.primaryContainer,
+                child: Icon(Icons.inventory_2_outlined, color: colors.onPrimaryContainer),
+              )
+            : Image.memory(base64Decode(product.photos.first['thumb']), fit: BoxFit.cover),
+      ),
+    );
+  }
+}
+
+class ProductDetail extends ConsumerWidget {
+  const ProductDetail(this.product, {super.key});
+  final Product product;
+  Future<void> history(BuildContext context, Future<List<Json>> records, bool prices) async {
+    await showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: FutureBuilder<List<Json>>(
+          future: records,
+          builder: (context, state) {
+            if (state.hasError) return Center(child: Text(errorText(state.error!)));
+            if (!state.hasData) return const Center(child: CircularProgressIndicator());
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text(
+                  prices ? 'Price history' : 'Stock movements',
+                  style: Theme.of(ctx).textTheme.titleLarge,
+                ),
+                if (state.data!.isEmpty) const ListTile(title: Text('No records yet')),
+                for (final r in state.data!)
+                  if (prices)
+                    ListTile(
+                      title: Text(
+                        "Selling ₹${rupees(r['snapshot']['sellingPaise'])}  ·  Wholesale ₹${rupees(r['snapshot']['wholesalePaise'])}",
+                      ),
+                      subtitle: Text(
+                        [
+                          "Purchase ₹${rupees(r['snapshot']['purchasePaise'])}",
+                          for (final rate in rows(r['snapshot']['rates']))
+                            "${rate['minimum']}+ ${rate['unit']}  ₹${rupees(rate['pricePaise'])}  ${rate['retailer']}",
+                          localDate(r['createdAt']),
+                        ].join('\n'),
+                      ),
+                    )
+                  else
+                    ListTile(
+                      title: Text("${r['reason']}  ·  ${r['delta']} ${product.baseUnit}"),
+                      subtitle: Text(localDate(r['createdAt'])),
+                    ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final api = ref.watch(apiProvider);
+    final canEdit = api.user?.canEdit ?? false;
+    final p = product;
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Product details'),
+        actions: [
+          if (canEdit)
+            TextButton.icon(
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Edit'),
+              onPressed: () async {
+                final saved = await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(builder: (_) => ProductForm(product: p)),
+                );
+                if (saved == true && context.mounted) Navigator.pop(context, true);
+              },
+            ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        children: [
+          Text(p.name, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+          Text([p.sku, ?p.brand, if (p.categoryLabel.isNotEmpty) p.categoryLabel].join('  ·  ')),
+          if (p.barcode != null) Text('Barcode   ${p.barcode}'),
+          if (p.description != null)
+            Padding(padding: const EdgeInsets.only(top: 10), child: Text(p.description!)),
+          if (p.aliases.isNotEmpty)
+            Wrap(spacing: 6, children: [for (final name in p.aliases) Chip(label: Text(name))]),
+          if (p.photos.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final image in p.photos)
+                    InkWell(
+                      onTap: () {
+                        final bytes = api.photo(p.id, image['id']);
+                        showDialog(
+                          context: context,
+                          builder: (ctx) => Dialog(
+                            child: FutureBuilder(
+                              future: bytes,
+                              builder: (context, state) => Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: CloseButton(onPressed: () => Navigator.pop(ctx)),
+                                  ),
+                                  if (state.hasData)
+                                    Flexible(
+                                      child: InteractiveViewer(child: Image.memory(state.data!)),
+                                    )
+                                  else if (state.hasError)
+                                    Notice(errorText(state.error!))
+                                  else
+                                    const LinearProgressIndicator(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.memory(base64Decode(image['thumb']), width: 88, height: 88),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 14),
+          Container(
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(p.active ? 'Available stock' : 'Archived', style: theme.textTheme.labelLarge),
+                Text(
+                  '${p.stock} × ${p.baseUnit}',
+                  style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                Text('Low stock at ${p.minimum}'),
+                for (final pack in p.packs)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      "${p.stock ~/ pack['factor']} full ${pack['unit']}  ·  ${pack['factor']} ${p.baseUnit} each",
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text('Prices per ${p.baseUnit}', style: theme.textTheme.titleMedium),
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            children: [
+              Text('Selling ₹${rupees(p.selling)}'),
+              Text('Wholesale ₹${rupees(p.wholesale)}'),
+              if (p.purchase != null) Text('Purchase ₹${rupees(p.purchase!)}'),
+            ],
+          ),
+          for (final rate in p.rates)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text("${rate['minimum']}+ ${rate['unit']}"),
+              subtitle: Text(rate['retailer'] == '' ? 'All retailers' : rate['retailer']),
+              trailing: Text("₹${rupees(rate['pricePaise'])}"),
+            ),
+          if (p.active) ...[const Divider(height: 32), QuoteForm(p)],
+          if (canEdit) ...[
+            const Divider(height: 32),
+            ListTile(
+              leading: const Icon(Icons.tune),
+              title: const Text('Adjust or damaged stock'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                String type = 'DAMAGED';
+                String unit = p.baseUnit;
+                final qtyCtrl = TextEditingController(text: '1');
+                final reasonCtrl = TextEditingController();
+                final units = p.units.map((u) => u['unit'] as String).toList();
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => StatefulBuilder(
+                    builder: (ctx, setLocal) => AlertDialog(
+                      title: const Text('Stock adjustment'),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          DropdownButtonFormField<String>(
+                            initialValue: type,
+                            decoration: const InputDecoration(labelText: 'Type'),
+                            items: const [
+                              DropdownMenuItem(value: 'DAMAGED', child: Text('Damaged stock (-)')),
+                              DropdownMenuItem(value: 'DECREASE', child: Text('Manual decrease (-)')),
+                              DropdownMenuItem(value: 'INCREASE', child: Text('Manual increase (+)')),
+                            ],
+                            onChanged: (v) => setLocal(() => type = v!),
+                          ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<String>(
+                            initialValue: unit,
+                            decoration: const InputDecoration(labelText: 'Unit'),
+                            items: [for (final u in units) DropdownMenuItem(value: u, child: Text(u))],
+                            onChanged: (v) => setLocal(() => unit = v!),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: qtyCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(labelText: 'Quantity'),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: reasonCtrl,
+                            decoration: const InputDecoration(labelText: 'Reason'),
+                          ),
+                        ],
+                      ),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+                      ],
+                    ),
+                  ),
+                );
+                if (ok != true || !context.mounted) return;
+                final q = int.tryParse(qtyCtrl.text.trim());
+                if (q == null || q <= 0 || reasonCtrl.text.trim().isEmpty) return;
+                try {
+                  await api.adjustStock(p.id, {
+                    'id': const Uuid().v4(),
+                    'type': type,
+                    'unit': unit,
+                    'quantity': q,
+                    'reason': reasonCtrl.text.trim(),
+                  });
+                  ref.invalidate(productsProvider);
+                  ref.invalidate(summaryProvider);
+                  if (context.mounted) Navigator.pop(context, true);
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+                  }
+                }
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.swap_vert),
+              title: const Text('Stock movements'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => history(context, api.movements(p.id), false),
+            ),
+            ListTile(
+              leading: const Icon(Icons.history),
+              title: const Text('Price history'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => history(context, api.prices(p.id), true),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class QuoteForm extends ConsumerStatefulWidget {
+  const QuoteForm(this.product, {super.key});
+  final Product product;
+  @override
+  ConsumerState<QuoteForm> createState() => _QuoteFormState();
+}
+
+class _QuoteFormState extends ConsumerState<QuoteForm> {
+  final quantities = <String, String>{};
+  final overrides = <String, String>{};
+  String retailer = '', mode = 'WHOLESALE';
+  Json? result;
+  String? error;
+  bool busy = false, custom = false;
+  void change(VoidCallback update) => setState(() {
+    update();
+    result = null;
+    error = null;
+  });
+
+  Future<void> calculate() async {
+    final lines = <Json>[];
+    for (final entry in quantities.entries) {
+      if (entry.value.isEmpty || entry.value == '0') continue;
+      final n = int.tryParse(entry.value);
+      final price = custom ? (overrides[entry.key] ?? '') : '';
+      if (n == null || n < 1 || (price.isNotEmpty && paise(price) == null)) {
+        setState(() => error = 'Check quantities and rates.');
+        return;
+      }
+      lines.add({
+        'unit': entry.key,
+        'quantity': n,
+        if (price.isNotEmpty) 'overridePaise': paise(price),
+      });
+    }
+    if (lines.isEmpty) {
+      setState(() => error = 'Add at least one quantity.');
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final data = await ref.read(apiProvider).quote(widget.product.id, {
+        'lines': lines,
+        'mode': mode,
+        'retailer': retailer,
+      });
+      if (mounted) setState(() => result = data);
+    } catch (e) {
+      if (mounted) setState(() => error = errorText(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.product;
+    final theme = Theme.of(context);
+    return AbsorbPointer(
+      absorbing: busy,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Price & stock preview',
+            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const Text('Combine pack sizes. This does not change stock.'),
+          const SizedBox(height: 12),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'WHOLESALE', label: Text('Wholesale')),
+              ButtonSegment(value: 'SELLING', label: Text('Selling')),
+            ],
+            selected: {mode},
+            onSelectionChanged: (v) => change(() => mode = v.first),
+          ),
+          if (mode == 'WHOLESALE')
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: TextField(
+                decoration: const InputDecoration(labelText: 'Retailer code (optional)'),
+                onChanged: (v) => change(() => retailer = v),
+              ),
+            ),
+          if (ref.watch(apiProvider).user?.canEdit == true)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Negotiated rates'),
+              value: custom,
+              onChanged: (v) => change(() => custom = v),
+            ),
+          for (final unit in p.units)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: ValueKey<String>(unit['unit']),
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(labelText: "${unit['unit']} qty", hintText: '0'),
+                      onChanged: (v) => change(() => quantities[unit['unit']] = v.trim()),
+                    ),
+                  ),
+                  if (custom) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextFormField(
+                        initialValue: overrides[unit['unit']],
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(
+                          labelText: 'Rate',
+                          prefixText: '₹ ',
+                          hintText: 'Auto',
+                        ),
+                        onChanged: (v) => change(() => overrides[unit['unit']] = v.trim()),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: busy ? null : calculate,
+            icon: const Icon(Icons.calculate_outlined),
+            label: Text(busy ? 'Calculating…' : 'Calculate'),
+          ),
+          if (error != null) Notice(error!),
+          if (result != null) ...[
+            const SizedBox(height: 16),
+            for (final line in rows(result!['lines']))
+              Text(
+                "${line['quantity']} ${line['unit']} × ₹${rupees(line['pricePaise'])}  ·  ${line['source'].toString().toLowerCase()}",
+              ),
+            Text("Total ₹${rupees(result!['totalPaise'])}", style: theme.textTheme.titleLarge),
+            Text("Uses ${result!['baseQuantity']} × ${p.baseUnit}"),
+            if (result!['remaining'] < 0)
+              Notice("Short by ${-result!['remaining']} × ${p.baseUnit}")
+            else
+              Text("Remaining ${result!['remaining']} × ${p.baseUnit}"),
+          ],
+        ],
+      ),
+    );
+  }
+}
