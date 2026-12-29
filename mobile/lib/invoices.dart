@@ -1214,6 +1214,112 @@ String thermalInvoiceHtml(Json invoice) {
 ''';
 }
 
+String receiptHtml(Json invoice) {
+  final d = invoice['details'] as Json;
+  final customer = d['customer'] as Json?;
+  final itemLines = rows(d['lines']);
+  final totalQty = itemLines.fold<int>(0, (s, l) => s + ((l['quantity'] as num?)?.toInt() ?? 0));
+  final totalPaise = (invoice['totalPaise'] as int?) ?? 0;
+  final duePaise = (invoice['duePaise'] as int?) ?? 0;
+  final paidPaise = totalPaise - duePaise;
+  final discountPaise = (d['discountPaise'] as int?) ?? 0;
+  final isGst = d['tax'] != 'NORMAL';
+  final isCancelled = invoice['status'] == 'CANCELLED';
+  final statusLabel = isCancelled
+      ? 'CANCELLED'
+      : duePaise == 0
+      ? 'PAID IN FULL'
+      : paidPaise > 0
+      ? 'PARTIALLY PAID'
+      : 'UNPAID / CREDIT';
+  final statusColor = isCancelled || duePaise > 0 ? '#c62828' : '#2e7d32';
+  final billDate = localDate(invoice['createdAt']).split('   ').first;
+  final itemRows = itemLines
+      .map(
+        (l) => '''
+      <div style="margin-bottom:8px;">
+        <div style="font-weight:bold;font-size:13px;">${_escHtml(l['name'])}</div>
+        <div style="display:table;width:100%;font-size:12px;">
+          <span style="display:table-cell;width:45%;color:#666;">${_escHtml(l['unit'])}${l['hsn'] != null ? ' · HSN ${_escHtml(l['hsn'])}' : ''}</span>
+          <span style="display:table-cell;width:13%;text-align:right;">${_escHtml(l['quantity'])}</span>
+          <span style="display:table-cell;width:21%;text-align:right;">${rupees(l['pricePaise'])}</span>
+          <span style="display:table-cell;width:21%;text-align:right;font-weight:600;">${rupees(l['amountPaise'])}</span>
+        </div>
+      </div>''',
+      )
+      .join();
+
+  return '''
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"/>
+<style>
+  @page { size: auto; margin: 6mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { margin: 0; padding: 12px; background: #fff; font-family: "Courier New", Courier, monospace; color: #222; }
+  .card { max-width: 380px; margin: 0 auto; background: #fff; border: 1px solid #d0d0d0; border-radius: 8px; padding: 18px 16px; }
+  .title { text-align: center; font-size: 22px; font-weight: 900; letter-spacing: 2px; color: #000; margin: 0; }
+  .sub { text-align: center; font-size: 12px; font-weight: bold; letter-spacing: 1px; margin: 3px 0 6px; }
+  .center-muted { text-align: center; font-size: 11px; color: #555; }
+  .dbl { border-top: 2px dashed #888; margin: 8px 0; }
+  .dash { border-top: 1px dashed #999; margin: 8px 0; }
+  .kv { display: table; width: 100%; font-size: 12px; margin: 2px 0; }
+  .kv span { display: table-cell; }
+  .kv span:last-child { text-align: right; }
+  .cols { display: table; width: 100%; font-size: 12px; font-weight: bold; }
+  .cols span { display: table-cell; }
+  .net { background: #f2f2f2; padding: 8px 8px; margin: 6px 0; display: table; width: 100%; font-size: 16px; font-weight: bold; color: #000; }
+  .net span { display: table-cell; }
+  .net span:last-child { text-align: right; }
+  .badge { border: 1.5px solid $statusColor; border-radius: 4px; color: $statusColor; text-align: center; padding: 5px; font-size: 12px; font-weight: bold; margin-top: 8px; }
+  .save { background: #e8f5e9; color: #1b5e20; text-align: center; padding: 6px; font-size: 11.5px; font-weight: bold; margin-top: 8px; }
+  .thanks { text-align: center; font-size: 12px; font-weight: bold; margin-top: 4px; }
+  .policy { text-align: center; font-size: 10px; color: #666; margin-top: 3px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="title">YASH STORES</div>
+  <div class="sub">${isGst ? 'TAX INVOICE (GST)' : 'CASH MEMO / WHOLESALE BILL'}</div>
+  ${d['sellerGstin'] != null ? '<div class="center-muted">GSTIN: ${_escHtml(d['sellerGstin'])}</div>' : ''}
+  ${d['sellerAddress'] != null ? '<div class="center-muted">${_escHtml(d['sellerAddress'])}</div>' : ''}
+  <div class="dbl"></div>
+  <div class="kv"><span>Bill No: #${_escHtml(invoice['number'])}</span><span>${_escHtml(billDate)}</span></div>
+  <div class="kv"><span>Cashier: ${_escHtml(d['cashier'])}</span><span>${_escHtml(d['mode'])}</span></div>
+  <div style="font-size:12px;font-weight:bold;margin-top:3px;">Customer: ${_escHtml(customer?['name'] ?? 'Walk-in customer')}</div>
+  ${customer?['phone'] != null ? '<div style="font-size:11px;color:#555;">Phone: ${_escHtml(customer!['phone'])}</div>' : ''}
+  <div class="dash"></div>
+  <div class="cols">
+    <span style="width:45%;">ITEM</span>
+    <span style="width:13%;text-align:right;">QTY</span>
+    <span style="width:21%;text-align:right;">RATE</span>
+    <span style="width:21%;text-align:right;">AMT</span>
+  </div>
+  <div class="dash"></div>
+  $itemRows
+  <div class="dash"></div>
+  <div class="kv"><span>Total Items: ${itemLines.length}</span><span>Total Qty: $totalQty</span></div>
+  <div class="dash"></div>
+  <div class="kv"><span>Subtotal</span><span>&#8377;${rupees(d['subtotalPaise'])}</span></div>
+  ${discountPaise > 0 ? '<div class="kv" style="color:#2e7d32;"><span>Discount</span><span>-&#8377;${rupees(discountPaise)}</span></div>' : ''}
+  ${isGst ? '<div class="kv"><span>Tax (GST)</span><span>&#8377;${rupees(d['taxPaise'] ?? 0)}</span></div>' : ''}
+  <div class="dbl"></div>
+  <div class="net"><span>NET PAYABLE</span><span>&#8377;${rupees(totalPaise)}</span></div>
+  <div class="dbl"></div>
+  <div class="kv"><span>Amount Paid</span><span>&#8377;${rupees(paidPaise)}</span></div>
+  <div class="kv" style="color:$statusColor;${duePaise > 0 ? 'font-weight:bold;' : ''}"><span>Balance / Udhaar</span><span>&#8377;${rupees(duePaise)}</span></div>
+  <div class="badge">STATUS: $statusLabel</div>
+  ${discountPaise > 0 ? '<div class="save">*** YOU SAVED &#8377;${rupees(discountPaise)} ON THIS BILL ***</div>' : ''}
+  <div class="dash"></div>
+  <div class="thanks">*** THANK YOU! VISIT AGAIN ***</div>
+  <div class="policy">Goods once sold will be exchanged as per shop policy.</div>
+</div>
+</body>
+</html>
+''';
+}
+
 class InvoiceScreen extends ConsumerStatefulWidget {
   const InvoiceScreen(this.invoice, {super.key});
   final Json invoice;
@@ -1227,10 +1333,14 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
     try {
       const channel = MethodChannel('yash_stores/invoices');
       switch (action) {
+        case 'printReceipt':
+          await channel.invokeMethod('printHtml', receiptHtml(invoice));
         case 'printA4':
           await channel.invokeMethod('printHtml', invoiceHtml(invoice));
         case 'printThermal':
           await channel.invokeMethod('printHtml', thermalInvoiceHtml(invoice));
+        case 'shareReceiptImage':
+          await channel.invokeMethod('shareThermalImage', receiptHtml(invoice));
         case 'shareA4Image':
           await channel.invokeMethod('shareImage', invoiceHtml(invoice));
         case 'shareThermalImage':
@@ -1238,7 +1348,7 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
         case 'shareText':
           await channel.invokeMethod('share', invoiceText(invoice));
         default:
-          await channel.invokeMethod('printHtml', invoiceHtml(invoice));
+          await channel.invokeMethod('printHtml', receiptHtml(invoice));
       }
     } catch (_) {
       if (mounted)
@@ -1352,6 +1462,7 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
             icon: const Icon(Icons.print_outlined),
             onSelected: send,
             itemBuilder: (_) => const [
+              PopupMenuItem(value: 'printReceipt', child: Text('Print Receipt (Exact Same Format)')),
               PopupMenuItem(value: 'printA4', child: Text('Print A4 Colorful Bill (PDF)')),
               PopupMenuItem(value: 'printThermal', child: Text('Print Shop Slip (80mm PDF)')),
             ],
@@ -1361,6 +1472,7 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
             icon: const Icon(Icons.share_outlined),
             onSelected: send,
             itemBuilder: (_) => const [
+              PopupMenuItem(value: 'shareReceiptImage', child: Text('Share Receipt Image (Same Format)')),
               PopupMenuItem(value: 'shareA4Image', child: Text('Share A4 Bill Image (WhatsApp)')),
               PopupMenuItem(value: 'shareThermalImage', child: Text('Share Shop Slip Image')),
               PopupMenuItem(value: 'shareText', child: Text('Share as Text')),
