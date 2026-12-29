@@ -630,8 +630,38 @@ class _ReviewState extends State<ReviewScreen> {
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          InvoiceBody(data),
+          InvoiceBody({...data, if (customer != null) 'customer': customer}),
           const Divider(height: 32),
+          Card(
+            elevation: 0,
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+              title: Text(customer?['name'] ?? 'Walk-in customer'),
+              subtitle: Text(
+                customer != null
+                    ? [customer['code'], ?customer['phone']].join(' · ')
+                    : (isCustom || isCredit)
+                    ? 'Required for Udhaar / partial payment'
+                    : 'Optional — tap to add customer name on bill',
+              ),
+              trailing: customer != null && !isCustom && !isCredit && selectedCustomer != null
+                  ? IconButton(
+                      tooltip: 'Clear customer',
+                      icon: const Icon(Icons.clear),
+                      onPressed: () => setState(() => selectedCustomer = null),
+                    )
+                  : const Icon(Icons.chevron_right),
+              onTap: () async {
+                final picked = await Navigator.push<Json>(
+                  context,
+                  MaterialPageRoute(builder: (_) => const CustomersScreen(pick: true)),
+                );
+                if (picked != null && mounted) setState(() => selectedCustomer = picked);
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: choice,
             isExpanded: true,
@@ -661,20 +691,6 @@ class _ReviewState extends State<ReviewScreen> {
             PaymentField(
               receivedMethod,
               changed: (v) => setState(() => receivedMethod = v),
-            ),
-          ],
-          if ((isCustom || isCredit) && !hasCustomer) ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.person_add_outlined),
-              label: const Text('Select customer for remaining Udhaar'),
-              onPressed: () async {
-                final picked = await Navigator.push<Json>(
-                  context,
-                  MaterialPageRoute(builder: (_) => const CustomersScreen(pick: true)),
-                );
-                if (picked != null && mounted) setState(() => selectedCustomer = picked);
-              },
             ),
           ],
           const SizedBox(height: 14),
