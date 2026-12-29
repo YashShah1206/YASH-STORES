@@ -90,7 +90,11 @@ class _CustomersState extends ConsumerState<CustomersScreen> {
                 if (!state.hasData) return const Center(child: CircularProgressIndicator());
                 final filtered = state.data!
                     .where(
-                      (c) => [c['name'], c['code'], c['phone']].join(' ').toLowerCase().contains(q),
+                      (c) => [c['name'], c['code'], c['ownerName'], c['phone'], c['address']]
+                          .whereType<Object>()
+                          .join(' ')
+                          .toLowerCase()
+                          .contains(q),
                     )
                     .toList();
                 if (filtered.isEmpty) return Center(child: Text(tr(lang, 'no_customers')));
@@ -99,9 +103,15 @@ class _CustomersState extends ConsumerState<CustomersScreen> {
                   itemCount: filtered.length,
                   itemBuilder: (ctx, i) {
                     final c = filtered[i];
+                    final details = [
+                      if ((c['ownerName'] ?? '').toString().trim().isNotEmpty) c['ownerName'].toString().trim(),
+                      if ((c['phone'] ?? '').toString().trim().isNotEmpty) c['phone'].toString().trim(),
+                      if ((c['address'] ?? '').toString().trim().isNotEmpty) c['address'].toString().trim(),
+                      c['code'].toString(),
+                    ];
                     return ListTile(
                       title: Text(c['name']),
-                      subtitle: Text([c['code'], ?c['phone']].join(' · ')),
+                      subtitle: Text(details.join(' · ')),
                       trailing: Text("${tr(lang, 'due')} ${moneyTotal(c['outstandingPaise'])}"),
                       onTap: () async {
                         if (widget.pick) {
@@ -138,13 +148,72 @@ class _NewCustomerState extends ConsumerState<_NewCustomer> {
   String opening = '0';
   String? error;
   bool saving = false;
+  String _autoCode(String name, String? phone) {
+    final prefix = name
+        .toUpperCase()
+        .replaceAll(RegExp(r'[^A-Z0-9]+'), '')
+        .padRight(3, 'C');
+    final shortPrefix = prefix.length > 6 ? prefix.substring(0, 6) : prefix;
+    final digits = (phone ?? '').replaceAll(RegExp(r'\D'), '');
+    final suffix = digits.length >= 4
+        ? digits.substring(digits.length - 4)
+        : const Uuid().v4().replaceAll('-', '').substring(0, 4).toUpperCase();
+    return '$shortPrefix-$suffix';
+  }
+
   Future<void> save() async {
+    final name = (values['name'] ?? '').toString().trim();
+    if (name.isEmpty) {
+      setState(() => error = 'Enter shop / customer name.');
+      return;
+    }
     final limit = paise(creditLimit);
     final open = paise(opening);
     if (limit == null || open == null) {
       setState(() => error = 'Check credit limit or opening balance.');
       return;
     }
+    final phone = values['phone']?.toString().trim();
+    final owner = values['ownerName']?.toString().trim();
+    final address = values['address']?.toString().trim();
+    // Warn if an exact same shop name already exists so accounts never get confused.
+    try {
+      final existing = await ref.read(apiProvider).customers();
+      final matches = existing
+          .where((c) => c['name'].toString().trim().toLowerCase() == name.toLowerCase())
+          .toList();
+      if (matches.isNotEmpty && mounted) {
+        final hasExtraId =
+            (phone != null && phone.isNotEmpty) ||
+            (owner != null && owner.isNotEmpty) ||
+            (address != null && address.isNotEmpty);
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Same shop name already exists'),
+            content: Text(
+              hasExtraId
+                  ? 'Another "$name" already exists (${matches.map((m) => m['phone'] ?? m['code']).join(', ')}). A unique ID will be created so both stay separate.'
+                  : 'Another "$name" already exists (${matches.map((m) => m['phone'] ?? m['code']).join(', ')}). Recommended: add phone, owner name, or area to avoid confusion.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Go back & add details'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Create anyway'),
+              ),
+            ],
+          ),
+        );
+        if (proceed != true || !mounted) return;
+      }
+    } catch (_) {}
+
+    final rawCode = (values['code'] ?? '').toString().trim();
+    final code = rawCode.isEmpty ? _autoCode(name, phone) : rawCode;
     setState(() {
       saving = true;
       error = null;
@@ -152,6 +221,8 @@ class _NewCustomerState extends ConsumerState<_NewCustomer> {
     try {
       final customer = await ref.read(apiProvider).addCustomer({
         ...values,
+        'name': name,
+        'code': code,
         if (values['gstin'] != null) 'gstin': values['gstin'].toString().toUpperCase(),
         if (limit > 0) 'creditLimitPaise': limit,
         if (open > 0) 'openingBalancePaise': open,
@@ -174,11 +245,11 @@ class _NewCustomerState extends ConsumerState<_NewCustomer> {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (final e in {
-          'name': 'Shop name',
-          'code': 'Retailer code',
+          'name': 'Shop / customer name *',
+          'phone': 'Phone (optional, recommended)',
           'ownerName': 'Owner name (optional)',
-          'phone': 'Phone (optional)',
-          'address': 'Address (optional)',
+          'address': 'Area / address (optional)',
+          'code': 'Retailer code (optional · auto-generated)',
           'gstin': 'GSTIN (optional)',
         }.entries)
           Padding(
