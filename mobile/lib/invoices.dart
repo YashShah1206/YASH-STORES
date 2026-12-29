@@ -475,34 +475,84 @@ class _InvoiceListState extends ConsumerState<_InvoiceList> {
   );
 }
 
+String _padRight(String s, int width) =>
+    s.length >= width ? s.substring(0, width) : s.padRight(width);
+String _padLeft(String s, int width) =>
+    s.length >= width ? s.substring(0, width) : s.padLeft(width);
+String _center(String s, int width) {
+  if (s.length >= width) return s;
+  final left = (width - s.length) ~/ 2;
+  return ' ' * left + s;
+}
+
 String invoiceText(Json invoice) {
   final d = invoice['details'] as Json;
   final customer = d['customer'] as Json?;
+  final itemLines = rows(d['lines']);
+  final totalQty = itemLines.fold<int>(0, (s, l) => s + ((l['quantity'] as num?)?.toInt() ?? 0));
+  const w = 40;
+  final sep = '-' * w;
+  final dbl = '=' * w;
+  final paid = (invoice['totalPaise'] as int) - (invoice['duePaise'] as int);
+  final status = invoice['status'] == 'CANCELLED'
+      ? 'CANCELLED'
+      : invoice['duePaise'] == 0
+      ? 'PAID'
+      : paid > 0
+      ? 'PARTIALLY PAID'
+      : 'UNPAID / CREDIT';
   return [
-    'YASH STORES',
-    "${d['tax'] == 'NORMAL' ? 'Invoice' : 'GST invoice'} #${invoice['number']}",
-    localDate(invoice['createdAt']),
-    "Issued by ${d['cashier']}",
-    if (d['sellerGstin'] != null) "GSTIN ${d['sellerGstin']}\n${d['sellerAddress']}",
-    '',
-    customer?['name'] ?? 'Walk-in customer',
-    ?customer?['address'],
-    ?customer?['phone'],
-    if (customer?['gstin'] != null) "Buyer GSTIN ${customer!['gstin']}",
-    '',
-    for (final l in rows(d['lines'])) ...[
-      "${l['name']} · ${l['sku']}",
-      "${l['quantity']} ${l['unit']} × ₹${rupees(l['pricePaise'])} = ₹${rupees(l['amountPaise'])}",
+    _center('YASH STORES', w),
+    _center(d['tax'] == 'NORMAL' ? 'CASH MEMO / BILL' : 'TAX INVOICE (GST)', w),
+    if (d['sellerGstin'] != null) _center("GSTIN: ${d['sellerGstin']}", w),
+    if (d['sellerAddress'] != null) _center(d['sellerAddress'].toString(), w),
+    dbl,
+    "Bill No : #${invoice['number']}".padRight(20) + localDate(invoice['createdAt']).split('   ').first,
+    "Cashier : ${d['cashier']}  (${d['mode']})",
+    "Customer: ${customer?['name'] ?? 'Walk-in customer'}",
+    if (customer?['phone'] != null) "Phone   : ${customer!['phone']}",
+    if (customer?['gstin'] != null) "GSTIN   : ${customer!['gstin']}",
+    sep,
+    _padRight('ITEM', 18) + _padLeft('QTY', 6) + _padLeft('RATE', 8) + _padLeft('AMT', 8),
+    sep,
+    for (final l in itemLines) ...[
+      l['name'].toString(),
+      _padRight("  ${l['unit']}", 18) +
+          _padLeft("${l['quantity']}", 6) +
+          _padLeft(rupees(l['pricePaise']), 8) +
+          _padLeft(rupees(l['amountPaise']), 8),
       if (l['hsn'] != null)
-        "HSN ${l['hsn']}  ·  GST ${rupees(l['bps'])}%  ·  ${l['inclusive'] ? 'inclusive' : 'exclusive'}\nTaxable ₹${rupees(l['taxablePaise'])}  ·  Tax ₹${rupees(l['taxPaise'])}",
-      '',
+        "  HSN ${l['hsn']} GST ${rupees(l['bps'])}% Tax Rs.${rupees(l['taxPaise'])}",
     ],
-    ...totals(d),
-    "Total ₹${rupees(invoice['totalPaise'])}",
-    '',
+    sep,
+    "Items: ${itemLines.length}".padRight(20) + _padLeft("Total Qty: $totalQty", 20),
+    sep,
+    _padRight('Subtotal', 24) + _padLeft("Rs.${rupees(d['subtotalPaise'])}", 16),
+    if ((d['discountPaise'] as int) > 0)
+      _padRight('Discount / Savings', 24) + _padLeft("-Rs.${rupees(d['discountPaise'])}", 16),
+    if (d['tax'] != 'NORMAL')
+      _padRight('Taxable Value', 24) + _padLeft("Rs.${rupees(d['taxablePaise'])}", 16),
+    if (d['tax'] == 'LOCAL') ...[
+      _padRight('CGST', 24) + _padLeft("Rs.${rupees(d['cgstPaise'])}", 16),
+      _padRight('SGST', 24) + _padLeft("Rs.${rupees(d['sgstPaise'])}", 16),
+    ],
+    if (d['tax'] == 'INTERSTATE')
+      _padRight('IGST', 24) + _padLeft("Rs.${rupees(d['igstPaise'])}", 16),
+    dbl,
+    _padRight('NET PAYABLE', 20) + _padLeft("Rs.${rupees(invoice['totalPaise'])}", 20),
+    dbl,
     for (final r in rows(invoice['payments']))
-      "${localDate(r['createdAt'])}  ${r['method']}  ₹${rupees(r['amountPaise'])}",
-    "Paid ₹${rupees(invoice['totalPaise'] - invoice['duePaise'])}  ·  Due ₹${rupees(invoice['duePaise'])}",
+      _padRight("Paid (${r['method']})", 24) + _padLeft("Rs.${rupees(r['amountPaise'])}", 16),
+    _padRight('Total Paid', 24) + _padLeft("Rs.${rupees(paid)}", 16),
+    _padRight('Balance / Udhaar', 24) + _padLeft("Rs.${rupees(invoice['duePaise'])}", 16),
+    _center("STATUS: $status", w),
+    if ((d['discountPaise'] as int) > 0) ...[
+      sep,
+      _center("*** YOU SAVED Rs.${rupees(d['discountPaise'])} ***", w),
+    ],
+    sep,
+    _center('*** THANK YOU! VISIT AGAIN ***', w),
+    _center('Have a great day!', w),
   ].join('\n');
 }
 
@@ -514,52 +564,307 @@ List<String> totals(Json d) => [
   if (d['tax'] == 'INTERSTATE') "IGST  ₹${rupees(d['igstPaise'])}",
 ];
 
-class InvoiceBody extends StatelessWidget {
-  const InvoiceBody(this.data, {super.key});
-  final Json data;
+class _DashedDivider extends StatelessWidget {
+  const _DashedDivider({this.doubleLine = false});
+  final bool doubleLine;
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(data['customer']?['name'] ?? 'Walk-in customer', style: theme.textTheme.titleLarge),
-        Text(
-          "${data['mode']}  ·  ${data['tax'] == 'NORMAL' ? 'Normal' : 'GST'}  ·  ${data['cashier']}",
+    final text = doubleLine ? '=' * 52 : '-' * 52;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.clip,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontFamily: 'monospace',
+          fontSize: 11,
+          letterSpacing: 0.5,
+          color: Colors.grey.shade600,
         ),
-        if (data['sellerGstin'] != null)
-          Text("GSTIN ${data['sellerGstin']}\n${data['sellerAddress']}"),
-        const Divider(height: 26),
-        for (final line in rows(data['lines']))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: Text(line['name'], style: theme.textTheme.titleMedium)),
-                    Text("₹${rupees(line['amountPaise'])}"),
-                  ],
-                ),
-                Text(
-                  "${line['quantity']} ${line['unit']} × ₹${rupees(line['pricePaise'])}  ·  ${line['source'].toString().toLowerCase()}",
-                ),
-                if (line['hsn'] != null)
-                  Text(
-                    "HSN ${line['hsn']}  ·  ${rupees(line['bps'])}%  ·  Tax ₹${rupees(line['taxPaise'])}",
-                  ),
-              ],
+      ),
+    );
+  }
+}
+
+class _ReceiptRow extends StatelessWidget {
+  const _ReceiptRow(this.label, this.value, {this.bold = false, this.color, this.size = 13});
+  final String label;
+  final String value;
+  final bool bold;
+  final Color? color;
+  final double size;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: size,
+              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+              color: color ?? Colors.black87,
             ),
           ),
-        const Divider(height: 24),
-        for (final line in totals(data)) Text(line),
-        const SizedBox(height: 10),
+        ),
         Text(
-          "Total ₹${rupees(data['totalPaise'])}",
-          style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+          value,
+          style: TextStyle(
+            fontFamily: 'monospace',
+            fontSize: size,
+            fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+            color: color ?? Colors.black87,
+          ),
         ),
       ],
+    ),
+  );
+}
+
+class InvoiceBody extends StatelessWidget {
+  const InvoiceBody(this.data, {super.key, this.invoiceMeta});
+  final Json data;
+  final Json? invoiceMeta;
+
+  @override
+  Widget build(BuildContext context) {
+    final itemLines = rows(data['lines']);
+    final totalQty = itemLines.fold<int>(0, (s, l) => s + ((l['quantity'] as num?)?.toInt() ?? 0));
+    final discount = (data['discountPaise'] as int?) ?? 0;
+    final totalPaise = (data['totalPaise'] as int?) ?? 0;
+    final customer = data['customer'] as Json?;
+    final billNo = invoiceMeta?['number'];
+    final createdAt = invoiceMeta?['createdAt'] as String?;
+    final duePaise = invoiceMeta?['duePaise'] as int?;
+    final paidPaise = duePaise != null ? totalPaise - duePaise : null;
+    final isCancelled = invoiceMeta?['status'] == 'CANCELLED';
+    final statusLabel = isCancelled
+        ? 'CANCELLED'
+        : duePaise == null
+        ? null
+        : duePaise == 0
+        ? 'PAID IN FULL'
+        : paidPaise! > 0
+        ? 'PARTIALLY PAID'
+        : 'UNPAID / CREDIT';
+    const mono = TextStyle(fontFamily: 'monospace', color: Colors.black87, fontSize: 12);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: Colors.grey.shade300),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Store Header (DMart / Mall style)
+          const Text(
+            'YASH STORES',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 2.0,
+              color: Colors.black,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            data['tax'] == 'NORMAL' ? 'CASH MEMO / WHOLESALE BILL' : 'TAX INVOICE (GST)',
+            textAlign: TextAlign.center,
+            style: mono.copyWith(fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.0),
+          ),
+          if (data['sellerGstin'] != null)
+            Text('GSTIN: ${data['sellerGstin']}', textAlign: TextAlign.center, style: mono.copyWith(fontSize: 11)),
+          if (data['sellerAddress'] != null)
+            Text(
+              data['sellerAddress'].toString(),
+              textAlign: TextAlign.center,
+              style: mono.copyWith(fontSize: 11, color: Colors.black54),
+            ),
+          const _DashedDivider(doubleLine: true),
+          // Bill Meta
+          if (billNo != null || createdAt != null)
+            _ReceiptRow(
+              billNo != null ? 'Bill No: #$billNo' : 'Preview Bill',
+              createdAt != null ? localDate(createdAt).split('   ').first : '',
+              size: 11.5,
+            ),
+          _ReceiptRow(
+            "Cashier: ${data['cashier']}",
+            "${data['mode']}",
+            size: 11.5,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            "Customer: ${customer?['name'] ?? 'Walk-in customer'}",
+            style: mono.copyWith(fontSize: 11.5, fontWeight: FontWeight.w600),
+          ),
+          if (customer?['phone'] != null)
+            Text("Phone: ${customer!['phone']}", style: mono.copyWith(fontSize: 11)),
+          if (customer?['gstin'] != null)
+            Text("Buyer GSTIN: ${customer!['gstin']}", style: mono.copyWith(fontSize: 11)),
+          const _DashedDivider(),
+          // Column Headers
+          Row(
+            children: [
+              Expanded(flex: 5, child: Text('ITEM', style: mono.copyWith(fontWeight: FontWeight.bold))),
+              SizedBox(
+                width: 44,
+                child: Text('QTY', textAlign: TextAlign.right, style: mono.copyWith(fontWeight: FontWeight.bold)),
+              ),
+              SizedBox(
+                width: 68,
+                child: Text('RATE', textAlign: TextAlign.right, style: mono.copyWith(fontWeight: FontWeight.bold)),
+              ),
+              SizedBox(
+                width: 72,
+                child: Text('AMT', textAlign: TextAlign.right, style: mono.copyWith(fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+          const _DashedDivider(),
+          // Line Items
+          for (final line in itemLines)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    line['name'].toString(),
+                    style: mono.copyWith(fontWeight: FontWeight.w700, fontSize: 12.5),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 5,
+                        child: Text(
+                          line['hsn'] != null
+                              ? "${line['unit']} · HSN ${line['hsn']} (${rupees(line['bps'])}%)"
+                              : "${line['unit']}",
+                          style: mono.copyWith(fontSize: 11, color: Colors.black54),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 44,
+                        child: Text('${line['quantity']}', textAlign: TextAlign.right, style: mono),
+                      ),
+                      SizedBox(
+                        width: 68,
+                        child: Text(rupees(line['pricePaise']), textAlign: TextAlign.right, style: mono),
+                      ),
+                      SizedBox(
+                        width: 72,
+                        child: Text(
+                          rupees(line['amountPaise']),
+                          textAlign: TextAlign.right,
+                          style: mono.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          const _DashedDivider(),
+          _ReceiptRow('Total Items: ${itemLines.length}', 'Total Qty: $totalQty', size: 11.5),
+          const _DashedDivider(),
+          // Totals Summary
+          _ReceiptRow('Subtotal', "₹${rupees(data['subtotalPaise'])}"),
+          if (discount > 0)
+            _ReceiptRow('Discount', "-₹${rupees(discount)}", color: Colors.green.shade800),
+          if (data['tax'] != 'NORMAL')
+            _ReceiptRow('Taxable Value', "₹${rupees(data['taxablePaise'])}"),
+          if (data['tax'] == 'LOCAL') ...[
+            _ReceiptRow('CGST', "₹${rupees(data['cgstPaise'])}"),
+            _ReceiptRow('SGST', "₹${rupees(data['sgstPaise'])}"),
+          ],
+          if (data['tax'] == 'INTERSTATE')
+            _ReceiptRow('IGST', "₹${rupees(data['igstPaise'])}"),
+          const _DashedDivider(doubleLine: true),
+          // Net Payable Highlight
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+            color: Colors.grey.shade100,
+            child: _ReceiptRow(
+              'NET PAYABLE',
+              '₹${rupees(totalPaise)}',
+              bold: true,
+              size: 16,
+              color: Colors.black,
+            ),
+          ),
+          const _DashedDivider(doubleLine: true),
+          if (paidPaise != null && duePaise != null) ...[
+            _ReceiptRow('Amount Paid', '₹${rupees(paidPaise)}', size: 12.5),
+            _ReceiptRow(
+              'Balance / Udhaar',
+              '₹${rupees(duePaise)}',
+              bold: duePaise > 0,
+              color: duePaise > 0 ? Colors.red.shade800 : Colors.green.shade800,
+              size: 12.5,
+            ),
+            const SizedBox(height: 6),
+            if (statusLabel != null)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: isCancelled || duePaise > 0 ? Colors.red.shade700 : Colors.green.shade700,
+                  ),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  'STATUS: $statusLabel',
+                  textAlign: TextAlign.center,
+                  style: mono.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: isCancelled || duePaise > 0 ? Colors.red.shade800 : Colors.green.shade800,
+                  ),
+                ),
+              ),
+          ],
+          if (discount > 0) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+              color: Colors.green.shade50,
+              child: Text(
+                '*** YOU SAVED ₹${rupees(discount)} ON THIS BILL ***',
+                textAlign: TextAlign.center,
+                style: mono.copyWith(fontWeight: FontWeight.bold, color: Colors.green.shade900, fontSize: 11.5),
+              ),
+            ),
+          ],
+          const _DashedDivider(),
+          Text(
+            '*** THANK YOU! VISIT AGAIN ***',
+            textAlign: TextAlign.center,
+            style: mono.copyWith(fontWeight: FontWeight.bold, fontSize: 12),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Goods once sold will be exchanged as per shop policy.',
+            textAlign: TextAlign.center,
+            style: mono.copyWith(fontSize: 10, color: Colors.black54),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -708,7 +1013,7 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
             ),
           Text(localDate(invoice['createdAt'])),
           const SizedBox(height: 12),
-          InvoiceBody(invoice['details']),
+          InvoiceBody(invoice['details'], invoiceMeta: invoice),
           const Divider(height: 32),
           for (final r in rows(invoice['payments']))
             ListTile(

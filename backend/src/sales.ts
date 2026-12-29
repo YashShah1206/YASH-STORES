@@ -264,10 +264,10 @@ function renderSimplePdf(title: string, lines: string[]): Buffer {
   const all = [title, ...lines];
   const ops = [
     'BT',
-    '/F1 10 Tf',
+    '/F1 9 Tf',
     '40 760 Td',
-    '14 TL',
-    ...all.slice(0, 50).map((l, i) => (i === 0 ? `(${pdfText(l)}) Tj` : `T* (${pdfText(l)}) Tj`)),
+    '13 TL',
+    ...all.slice(0, 52).map((l, i) => (i === 0 ? `(${pdfText(l)}) Tj` : `T* (${pdfText(l)}) Tj`)),
     'ET',
   ].join('\n');
   const objects = [
@@ -275,7 +275,7 @@ function renderSimplePdf(title: string, lines: string[]): Buffer {
     '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
     '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj',
     `4 0 obj << /Length ${Buffer.byteLength(ops)} >> stream\n${ops}\nendstream endobj`,
-    '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
+    '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Courier >> endobj',
   ];
   let out = '%PDF-1.4\n';
   const offsets: number[] = [];
@@ -452,29 +452,54 @@ export class SalesController {
             : paid > 0
               ? 'PARTIALLY PAID'
               : 'UNPAID / CREDIT';
+    const padR = (s: string, w: number) => (s.length >= w ? s.slice(0, w) : s.padEnd(w));
+    const padL = (s: string, w: number) => (s.length >= w ? s.slice(0, w) : s.padStart(w));
+    const center = (s: string, w = 48) =>
+      s.length >= w ? s : ' '.repeat(Math.floor((w - s.length) / 2)) + s;
+    const itemLines = (d.lines as any[]) ?? [];
+    const totalQty = itemLines.reduce((s, l) => s + (l.quantity ?? 0), 0);
+    const sep = '-'.repeat(48);
+    const dbl = '='.repeat(48);
     const lines = [
-      [biz.address, biz.phone, biz.email].filter(Boolean).join(' | ') || 'Wholesale Business',
-      biz.gstin ? `GSTIN: ${biz.gstin}` : '',
-      '-'.repeat(80),
-      `Invoice #${inv.number} | Date: ${inv.createdAt.toISOString().slice(0, 10)}${inv.dueDate ? ` | Due: ${inv.dueDate.toISOString().slice(0, 10)}` : ''}`,
-      `Customer: ${d.customer?.name ?? 'Walk-in'} ${d.customer?.phone ? `(${d.customer.phone})` : ''}`,
-      d.customer?.address ? `Address: ${d.customer.address}` : '',
-      '-'.repeat(80),
-      'Sr | Item | Qty | Unit | Rate (INR) | Total (INR)',
-      ...((d.lines as any[]) ?? []).map(
-        (l, idx) =>
-          `${idx + 1} | ${l.name} | ${l.quantity} | ${l.unit} | ${(l.pricePaise / 100).toFixed(2)} | ${(l.amountPaise / 100).toFixed(2)}`,
-      ),
-      '-'.repeat(80),
-      `Subtotal: INR ${(d.subtotalPaise / 100).toFixed(2)}`,
-      `Discount: INR ${(d.discountPaise / 100).toFixed(2)}`,
-      d.tax !== 'NORMAL' ? `Tax: INR ${(d.taxPaise / 100).toFixed(2)}` : '',
-      `GRAND TOTAL: INR ${(inv.totalPaise / 100).toFixed(2)}`,
-      `Amount Received: INR ${(paid / 100).toFixed(2)}`,
-      `Remaining Outstanding: INR ${(inv.duePaise / 100).toFixed(2)}`,
-      `PAYMENT STATUS: ${payStatus}`,
+      center(d.tax === 'NORMAL' ? 'CASH MEMO / WHOLESALE BILL' : 'TAX INVOICE (GST)'),
+      [biz.address, biz.phone, biz.email].filter(Boolean).length
+        ? center([biz.address, biz.phone, biz.email].filter(Boolean).join(' | '))
+        : '',
+      biz.gstin ? center(`GSTIN: ${biz.gstin}`) : '',
+      dbl,
+      padR(`Bill No: #${inv.number}`, 26) + `Date: ${inv.createdAt.toISOString().slice(0, 10)}`,
+      padR(`Cashier: ${d.cashier}`, 26) + (inv.dueDate ? `Due : ${inv.dueDate.toISOString().slice(0, 10)}` : ''),
+      `Customer: ${d.customer?.name ?? 'Walk-in'}${d.customer?.phone ? ` (${d.customer.phone})` : ''}`,
+      d.customer?.address ? `Address : ${d.customer.address}` : '',
+      sep,
+      padR('ITEM', 22) + padL('QTY', 6) + padL('RATE', 10) + padL('AMT', 10),
+      sep,
+      ...itemLines.flatMap((l) => [
+        String(l.name),
+        padR(`  ${l.unit}`, 22) +
+          padL(String(l.quantity), 6) +
+          padL((l.pricePaise / 100).toFixed(2), 10) +
+          padL((l.amountPaise / 100).toFixed(2), 10),
+      ]),
+      sep,
+      padR(`Total Items: ${itemLines.length}`, 24) + padL(`Total Qty: ${totalQty}`, 24),
+      sep,
+      padR('Subtotal', 30) + padL(`INR ${(d.subtotalPaise / 100).toFixed(2)}`, 18),
+      d.discountPaise > 0
+        ? padR('Discount / Savings', 30) + padL(`-INR ${(d.discountPaise / 100).toFixed(2)}`, 18)
+        : '',
+      d.tax !== 'NORMAL' ? padR('Tax', 30) + padL(`INR ${(d.taxPaise / 100).toFixed(2)}`, 18) : '',
+      dbl,
+      padR('NET PAYABLE / TOTAL', 26) + padL(`INR ${(inv.totalPaise / 100).toFixed(2)}`, 22),
+      dbl,
+      padR('Amount Received', 30) + padL(`INR ${(paid / 100).toFixed(2)}`, 18),
+      padR('Remaining Outstanding', 30) + padL(`INR ${(inv.duePaise / 100).toFixed(2)}`, 18),
+      center(`PAYMENT STATUS: ${payStatus}`),
+      d.discountPaise > 0 ? center(`*** YOU SAVED INR ${(d.discountPaise / 100).toFixed(2)} ***`) : '',
+      sep,
+      center('*** THANK YOU! VISIT AGAIN ***'),
     ].filter(Boolean);
-    const pdf = renderSimplePdf(`${biz.shopName} - ${d.tax === 'NORMAL' ? 'INVOICE' : 'GST INVOICE'}`, lines);
+    const pdf = renderSimplePdf(center(biz.shopName.toUpperCase()), lines);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="invoice-${inv.number}.pdf"`);
     return res.send(pdf);

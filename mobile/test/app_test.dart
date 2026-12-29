@@ -142,7 +142,11 @@ void main() {
     final api = await signIn(tester, 'BILLING');
     api.withProducts = true;
     Future<void> tap(String label) async {
-      final found = find.textContaining(label).first;
+      final finder = find.textContaining(label);
+      if (finder.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).last);
+      }
+      final found = finder.first;
       await tester.ensureVisible(found);
       await tester.pumpAndSettle();
       await tester.tap(found);
@@ -161,7 +165,7 @@ void main() {
     await tap('Review bill');
     expect(api.saved, isNull);
     await tap('Save invoice');
-    expect(find.text('Paid in full'), findsOneWidget);
+    expect(find.textContaining('PAID IN FULL'), findsOneWidget);
     expect(api.saved!['paidPaise'], 1000);
     expect(api.saved!['method'], 'CASH');
   });
