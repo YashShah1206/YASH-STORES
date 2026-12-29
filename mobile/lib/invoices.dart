@@ -8,6 +8,7 @@ import 'domain.dart';
 import 'l10n.dart';
 import 'product_detail.dart';
 import 'shared.dart';
+import 'upi_qr.dart';
 
 String moneyTotal(String raw) {
   final value = raw.padLeft(3, '0');
@@ -1691,29 +1692,36 @@ class _CollectState extends ConsumerState<_Collect> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    scrollable: true,
-    title: const Text('Collect payment'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        TextFormField(
-          initialValue: value,
-          onChanged: (v) => value = v,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Received', prefixText: '₹ '),
-        ),
-        const SizedBox(height: 16),
-        PaymentField(method, changed: (v) => method = v),
-        if (error != null) Notice(error!),
-      ],
-    ),
-    actions: [
-      TextButton(
-        onPressed: busy ? null : () => Navigator.pop(context),
-        child: const Text('Cancel'),
+  Widget build(BuildContext context) {
+    final amt = paise(value) ?? 0;
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('Collect payment'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextFormField(
+            initialValue: value,
+            onChanged: (v) => setState(() => value = v),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Received', prefixText: '₹ '),
+          ),
+          const SizedBox(height: 16),
+          PaymentField(method, changed: (v) => setState(() => method = v)),
+          if (method == 'UPI' && amt > 0 && amt <= widget.invoice['duePaise']) ...[
+            const SizedBox(height: 12),
+            UpiQrCard(amountPaise: amt, note: "Invoice #${widget.invoice['number']}"),
+          ],
+          if (error != null) Notice(error!),
+        ],
       ),
-      FilledButton(onPressed: busy ? null : submit, child: const Text('Record')),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: busy ? null : submit, child: const Text('Record')),
+      ],
+    );
+  }
 }

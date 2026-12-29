@@ -425,6 +425,39 @@ const _dict = <String, Map<AppLang, String>>{
     AppLang.hi: 'प्रोडक्ट पुराने बिल में है — आर्काइव किया गया।',
     AppLang.gu: 'પ્રોડક્ટ જૂના બિલમાં છે — આર્કાઇવ કર્યું.',
   },
+  // UPI QR Code
+  'upi_settings': {
+    AppLang.en: 'Shop UPI QR settings',
+    AppLang.hi: 'दुकान UPI QR सेटिंग्स',
+    AppLang.gu: 'દુકાન UPI QR સેટિંગ્સ',
+  },
+  'upi_id': {AppLang.en: 'UPI ID', AppLang.hi: 'UPI ID', AppLang.gu: 'UPI ID'},
+  'payee_name': {
+    AppLang.en: 'Account / Shop name',
+    AppLang.hi: 'खाता / दुकान का नाम',
+    AppLang.gu: 'ખાતું / દુકાનનું નામ',
+  },
+  'setup_upi_qr': {
+    AppLang.en: 'Tap to set your Shop UPI ID',
+    AppLang.hi: 'अपनी दुकान की UPI ID सेट करें',
+    AppLang.gu: 'તમારી દુકાનની UPI ID સેટ કરો',
+  },
+  'setup_upi_hint': {
+    AppLang.en: 'Shows exact-amount UPI QR for instant payment.',
+    AppLang.hi: 'सही राशि का UPI QR कोड दिखाएगा।',
+    AppLang.gu: 'ચોક્કસ રકમનો UPI QR કોડ બતાવશે.',
+  },
+  'scan_to_pay': {
+    AppLang.en: 'Scan to pay',
+    AppLang.hi: 'भुगतान के लिए स्कैन करें',
+    AppLang.gu: 'ચૂકવણી માટે સ્કેન કરો',
+  },
+  'upi_confirm_hint': {
+    AppLang.en: 'After receiving payment in your UPI app, tap Save.',
+    AppLang.hi: 'UPI ऐप में पेमेंट आने के बाद सेव दबाएं।',
+    AppLang.gu: 'UPI એપમાં પેમેન્ટ આવ્યા પછી સેવ દબાવો.',
+  },
+  'not_set': {AppLang.en: 'Not set', AppLang.hi: 'सेट नहीं', AppLang.gu: 'સેટ નથી'},
 };
 
 String tr(AppLang lang, String key) => _dict[key]?[lang] ?? _dict[key]?[AppLang.en] ?? key;

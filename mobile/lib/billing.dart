@@ -10,6 +10,7 @@ import 'invoices.dart';
 import 'billing_camera.dart';
 import 'billing_voice.dart';
 import 'shared.dart';
+import 'upi_qr.dart';
 
 class CartLine {
   CartLine(this.product, this.unit, this.quantity, this.overridePaise);
@@ -694,6 +695,13 @@ class _ReviewState extends ConsumerState<ReviewScreen> {
             PaymentField(
               receivedMethod,
               changed: (v) => setState(() => receivedMethod = v),
+            ),
+          ],
+          if (actualMethod == 'UPI' && paid != null && paid > 0 && paid <= total) ...[
+            const SizedBox(height: 12),
+            UpiQrCard(
+              amountPaise: paid,
+              note: 'Yash Stores Bill',
             ),
           ],
           const SizedBox(height: 14),

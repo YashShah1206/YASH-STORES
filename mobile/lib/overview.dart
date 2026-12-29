@@ -14,6 +14,7 @@ import 'invoices.dart';
 import 'operations_ui.dart';
 import 'smart_ui.dart';
 import 'udhaar_ui.dart';
+import 'upi_qr.dart';
 
 void showSection(BuildContext context, String title, Widget body) {
   Navigator.push(
@@ -372,6 +373,17 @@ class SettingsScreen extends ConsumerWidget {
         tile(tr(lang, 'sync_history'), Icons.sync_outlined, const SyncHistoryScreen()),
         tile(tr(lang, 'my_devices'), Icons.devices_outlined, const Records()),
         if (user.owner) tile(tr(lang, 'activity_log'), Icons.history, const Records(activity: true)),
+        ListTile(
+          leading: const Icon(Icons.qr_code_2),
+          title: Text(tr(lang, 'upi_settings')),
+          subtitle: Text(
+            ref.watch(upiProvider).isConfigured
+                ? ref.watch(upiProvider).upiId
+                : tr(lang, 'not_set'),
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => showUpiSettingsDialog(context, ref),
+        ),
         const Divider(height: 24),
         ListTile(
           leading: const Icon(Icons.translate),
