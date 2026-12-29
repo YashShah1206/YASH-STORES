@@ -480,10 +480,23 @@ class _LineDialogState extends State<_LineDialog> {
   late String unit = widget.old?.unit ?? widget.product.baseUnit;
   late String qty = (widget.old?.quantity ?? 1).toString();
   late String price = widget.old?.overridePaise == null ? '' : rupees(widget.old!.overridePaise!);
+  bool byTotal = false; // false = rate per unit, true = total price for full qty (e.g. 100 pan = ₹110)
   String? error;
+
+  int? _unitOverride(int n) {
+    final p = paise(price);
+    if (p == null) return null;
+    if (!byTotal) return p;
+    return (p / n).round();
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.product;
+    final parsedQty = int.tryParse(qty);
+    final previewTotal = (parsedQty != null && parsedQty > 0 && price.isNotEmpty)
+        ? _unitOverride(parsedQty)
+        : null;
     return AlertDialog(
       scrollable: true,
       title: Text(p.name),
@@ -513,21 +526,38 @@ class _LineDialogState extends State<_LineDialog> {
             initialValue: qty,
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(labelText: 'Quantity'),
-            onChanged: (v) => qty = v,
+            onChanged: (v) => setState(() => qty = v),
           ),
           if (widget.allowOverride) ...[
             const SizedBox(height: 14),
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('Per unit')),
+                ButtonSegment(value: true, label: Text('Total price')),
+              ],
+              selected: {byTotal},
+              onSelectionChanged: (v) => setState(() => byTotal = v.first),
+            ),
+            const SizedBox(height: 10),
             TextFormField(
-              key: ValueKey(unit),
+              key: ValueKey('$unit-$byTotal'),
               initialValue: price,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Custom rate',
+              decoration: InputDecoration(
+                labelText: byTotal ? 'Total price for qty (₹)' : 'Custom rate per unit (₹)',
                 prefixText: '₹ ',
-                hintText: 'Auto',
+                hintText: byTotal ? 'e.g. 110 for 100 pan' : 'Auto',
               ),
-              onChanged: (v) => price = v,
+              onChanged: (v) => setState(() => price = v),
             ),
+            if (previewTotal != null && parsedQty != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Rate: ₹${rupees(previewTotal)} / $unit  ·  Total: ₹${rupees(previewTotal * parsedQty)}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
           ],
           if (error != null) Notice(error!),
         ],
@@ -544,7 +574,17 @@ class _LineDialogState extends State<_LineDialog> {
               setState(() => error = 'Check quantity and price.');
               return;
             }
-            Navigator.pop(context, CartLine(p, unit, n, paise(price)));
+            if (byTotal && price.isNotEmpty) {
+              final totalP = paise(price)!;
+              final unitP = (totalP / n).round();
+              if (unitP * n != totalP) {
+                setState(() => error = '₹${rupees(totalP)} ÷ $n is not an exact paise rate.');
+                return;
+              }
+              Navigator.pop(context, CartLine(p, unit, n, unitP));
+            } else {
+              Navigator.pop(context, CartLine(p, unit, n, paise(price)));
+            }
           },
           child: Text(widget.old == null ? 'Add' : 'Update'),
         ),
@@ -561,20 +601,30 @@ class ReviewScreen extends StatefulWidget {
 }
 
 class _ReviewState extends State<ReviewScreen> {
-  String method = 'CASH';
-  bool partial = false;
+  String choice = 'CASH'; // CASH, UPI, BANK, CREDIT, CUSTOM
+  String receivedMethod = 'CASH'; // used when choice == 'CUSTOM'
   String received = '';
+  Json? selectedCustomer;
+
   @override
   Widget build(BuildContext context) {
     final data = widget.summary;
     final total = data['totalPaise'] as int;
-    final credit = data['customer'] != null;
-    final paid = method == 'CREDIT'
+    final customer = selectedCustomer ?? data['customer'] as Json?;
+    final hasCustomer = customer != null;
+    final isCustom = choice == 'CUSTOM';
+    final isCredit = choice == 'CREDIT';
+    final paid = isCredit
         ? 0
-        : partial
+        : isCustom
         ? paise(received)
         : total;
-    final valid = paid != null && paid <= total && (paid > 0 || method == 'CREDIT');
+    final actualMethod = isCustom ? receivedMethod : choice;
+    final valid =
+        paid != null &&
+        paid <= total &&
+        (paid > 0 || isCredit) &&
+        ((!isCustom && !isCredit) || hasCustomer || paid == total);
     return Scaffold(
       appBar: AppBar(title: const Text('Review bill')),
       body: ListView(
@@ -582,47 +632,86 @@ class _ReviewState extends State<ReviewScreen> {
         children: [
           InvoiceBody(data),
           const Divider(height: 32),
-          PaymentField(
-            method,
-            credit: credit,
-            changed: (m) => setState(() {
-              method = m;
-              partial = false;
-            }),
+          DropdownButtonFormField<String>(
+            initialValue: choice,
+            decoration: const InputDecoration(labelText: 'Payment method'),
+            items: const [
+              DropdownMenuItem(value: 'CASH', child: Text('Cash (Full payment)')),
+              DropdownMenuItem(value: 'UPI', child: Text('UPI (Full payment)')),
+              DropdownMenuItem(value: 'BANK', child: Text('Bank transfer (Full payment)')),
+              DropdownMenuItem(value: 'CUSTOM', child: Text('Custom / Partial payment (Udhaar)')),
+              DropdownMenuItem(value: 'CREDIT', child: Text('Credit (Full Udhaar)')),
+            ],
+            onChanged: (m) => setState(() => choice = m!),
           ),
-          if (credit && method != 'CREDIT')
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Partial payment'),
-              value: partial,
-              onChanged: (v) => setState(() => partial = v),
-            ),
-          if (!credit)
-            const Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: Text('Select a customer in the cart for credit or partial payment.'),
-            ),
-          if (partial)
+          if (isCustom) ...[
+            const SizedBox(height: 12),
             TextFormField(
               initialValue: received,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Received now', prefixText: '₹ '),
+              decoration: const InputDecoration(
+                labelText: 'Amount received now (₹)',
+                prefixText: '₹ ',
+                hintText: 'e.g. 10000 on 20000 bill',
+              ),
               onChanged: (v) => setState(() => received = v),
             ),
+            const SizedBox(height: 12),
+            PaymentField(
+              receivedMethod,
+              changed: (v) => setState(() => receivedMethod = v),
+            ),
+          ],
+          if ((isCustom || isCredit) && !hasCustomer) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.person_add_outlined),
+              label: const Text('Select customer for remaining Udhaar'),
+              onPressed: () async {
+                final picked = await Navigator.push<Json>(
+                  context,
+                  MaterialPageRoute(builder: (_) => const CustomersScreen(pick: true)),
+                );
+                if (picked != null && mounted) setState(() => selectedCustomer = picked);
+              },
+            ),
+          ],
           const SizedBox(height: 14),
-          if (valid)
-            Text('Paid ₹${rupees(paid)}  ·  Due ₹${rupees(total - paid)}')
+          if (paid != null && paid <= total && (paid > 0 || isCredit))
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: total - paid > 0 ? Colors.red.shade50 : Colors.green.shade50,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: total - paid > 0 ? Colors.red.shade300 : Colors.green.shade300,
+                ),
+              ),
+              child: Text(
+                'Paid now: ₹${rupees(paid)}  ·  Remaining Udhaar: ₹${rupees(total - paid)}',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: total - paid > 0 ? Colors.red.shade900 : Colors.green.shade900,
+                ),
+              ),
+            )
           else
-            const Notice('Enter a payment within the total.'),
+            const Notice('Enter a valid amount received (0 to total).'),
+          if ((isCustom || isCredit) && !hasCustomer && (paid ?? 0) < total)
+            const Notice('Select a customer above to save remaining Udhaar.'),
           const SizedBox(height: 14),
           FilledButton(
             onPressed: valid
-                ? () => Navigator.pop(context, {'method': method, 'paidPaise': paid})
+                ? () => Navigator.pop(context, {
+                      'method': actualMethod,
+                      'paidPaise': paid,
+                      if (selectedCustomer != null) 'customerId': selectedCustomer!['id'],
+                    })
                 : null,
             child: Text('Save invoice  ·  ₹${rupees(total)}'),
           ),
           const SizedBox(height: 12),
-          const Text('Saving the invoice deducts stock and records the payment.'),
+          const Text('Saving the invoice deducts stock and records the payment & Udhaar.'),
         ],
       ),
     );
