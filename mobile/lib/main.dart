@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import 'api.dart';
 import 'catalog.dart';
+import 'l10n.dart';
 import 'overview.dart';
 import 'billing.dart';
 
@@ -216,17 +217,18 @@ class Home extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final api = ref.watch(apiProvider);
+    final lang = ref.watch(langProvider);
     final user = api.user;
     if (user == null) return const SizedBox.shrink();
     final paths = ['/home', '/products', '/billing', '/stock', '/settings'];
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          const {
-            '/home': 'Yash Stores',
-            '/products': 'Products',
-            '/stock': 'Inventory',
-            '/settings': 'Settings',
+          {
+            '/home': tr(lang, 'app_name'),
+            '/products': tr(lang, 'nav_products'),
+            '/stock': tr(lang, 'nav_stock'),
+            '/settings': tr(lang, 'nav_settings'),
           }[path]!,
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
@@ -280,12 +282,21 @@ class Home extends ConsumerWidget {
             context.go(paths[index]);
           }
         },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'Products'),
-          NavigationDestination(icon: Icon(Icons.point_of_sale_rounded), label: 'Billing'),
-          NavigationDestination(icon: Icon(Icons.shelves), label: 'Stock'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Settings'),
+        destinations: [
+          NavigationDestination(icon: const Icon(Icons.home_outlined), label: tr(lang, 'nav_home')),
+          NavigationDestination(
+            icon: const Icon(Icons.inventory_2_outlined),
+            label: tr(lang, 'nav_products'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.point_of_sale_rounded),
+            label: tr(lang, 'nav_billing'),
+          ),
+          NavigationDestination(icon: const Icon(Icons.shelves), label: tr(lang, 'nav_stock')),
+          NavigationDestination(
+            icon: const Icon(Icons.settings_outlined),
+            label: tr(lang, 'nav_settings'),
+          ),
         ],
       ),
     );

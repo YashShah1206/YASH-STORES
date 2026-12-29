@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'catalog.dart';
 import 'domain.dart';
+import 'l10n.dart';
 import 'management.dart';
 import 'product_form.dart';
 import 'product_detail.dart';
@@ -330,6 +331,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final api = ref.watch(apiProvider);
+    final lang = ref.watch(langProvider);
     final user = api.user!;
     Widget tile(String title, IconData icon, Widget page) => ListTile(
       leading: Icon(icon),
@@ -349,25 +351,43 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
-        tile('Categories', Icons.category_outlined, const ManagementScreen(team: false)),
-        if (user.owner) tile('Team', Icons.group_outlined, const ManagementScreen(team: true)),
-        tile('Customers', Icons.storefront_outlined, const CustomersScreen()),
+        tile(tr(lang, 'categories'), Icons.category_outlined, const ManagementScreen(team: false)),
+        if (user.owner) tile(tr(lang, 'team'), Icons.group_outlined, const ManagementScreen(team: true)),
+        tile(tr(lang, 'customers'), Icons.storefront_outlined, const CustomersScreen()),
         ListTile(
           leading: const Icon(Icons.receipt_long_outlined),
-          title: const Text('Invoices'),
+          title: Text(tr(lang, 'invoices')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => openInvoices(context),
         ),
-        tile('Suppliers', Icons.local_shipping_outlined, const SuppliersScreen()),
-        tile('Purchases', Icons.shopping_bag_outlined, const PurchasesScreen()),
-        tile('Expenses', Icons.receipt_outlined, const ExpensesScreen()),
-        tile('Business dashboard', Icons.analytics_outlined, const BusinessDashboardScreen()),
-        tile('Reports & exports', Icons.assessment_outlined, const ReportsScreen()),
-        tile('Smart tools', Icons.auto_awesome_outlined, const SmartToolsScreen()),
-        tile('Notifications', Icons.notifications_outlined, const NotificationsScreen()),
-        tile('Sync history', Icons.sync_outlined, const SyncHistoryScreen()),
-        tile('My devices', Icons.devices_outlined, const Records()),
-        if (user.owner) tile('Activity log', Icons.history, const Records(activity: true)),
+        tile(tr(lang, 'suppliers'), Icons.local_shipping_outlined, const SuppliersScreen()),
+        tile(tr(lang, 'purchases'), Icons.shopping_bag_outlined, const PurchasesScreen()),
+        tile(tr(lang, 'expenses'), Icons.receipt_outlined, const ExpensesScreen()),
+        tile(tr(lang, 'udhaar'), Icons.account_balance_wallet_outlined, const UdhaarDashboardScreen()),
+        tile(tr(lang, 'dashboard'), Icons.analytics_outlined, const BusinessDashboardScreen()),
+        tile(tr(lang, 'reports'), Icons.assessment_outlined, const ReportsScreen()),
+        tile(tr(lang, 'smart_tools'), Icons.auto_awesome_outlined, const SmartToolsScreen()),
+        tile(tr(lang, 'notifications'), Icons.notifications_outlined, const NotificationsScreen()),
+        tile(tr(lang, 'sync_history'), Icons.sync_outlined, const SyncHistoryScreen()),
+        tile(tr(lang, 'my_devices'), Icons.devices_outlined, const Records()),
+        if (user.owner) tile(tr(lang, 'activity_log'), Icons.history, const Records(activity: true)),
+        const Divider(height: 24),
+        ListTile(
+          leading: const Icon(Icons.translate),
+          title: Text(tr(lang, 'language')),
+          subtitle: Text(lang.nativeName),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: SegmentedButton<AppLang>(
+            segments: [
+              for (final l in AppLang.values) ButtonSegment(value: l, label: Text(l.nativeName)),
+            ],
+            selected: {lang},
+            onSelectionChanged: (v) => ref.read(langProvider.notifier).setLang(v.first),
+          ),
+        ),
+        const SizedBox(height: 16),
       ],
     );
   }

@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import 'api.dart';
 import 'catalog.dart';
 import 'domain.dart';
+import 'l10n.dart';
 import 'product_detail.dart';
 import 'shared.dart';
 
@@ -626,9 +627,10 @@ class _ReceiptRow extends StatelessWidget {
 }
 
 class InvoiceBody extends StatelessWidget {
-  const InvoiceBody(this.data, {super.key, this.invoiceMeta});
+  const InvoiceBody(this.data, {super.key, this.invoiceMeta, this.lang = AppLang.en});
   final Json data;
   final Json? invoiceMeta;
+  final AppLang lang;
 
   @override
   Widget build(BuildContext context) {
@@ -643,15 +645,19 @@ class InvoiceBody extends StatelessWidget {
     final paidPaise = duePaise != null ? totalPaise - duePaise : null;
     final isCancelled = invoiceMeta?['status'] == 'CANCELLED';
     final statusLabel = isCancelled
-        ? 'CANCELLED'
+        ? tr(lang, 'cancelled')
         : duePaise == null
         ? null
         : duePaise == 0
-        ? 'PAID IN FULL'
+        ? tr(lang, 'paid_in_full')
         : paidPaise! > 0
-        ? 'PARTIALLY PAID'
-        : 'UNPAID / CREDIT';
-    const mono = TextStyle(fontFamily: 'monospace', color: Colors.black87, fontSize: 12);
+        ? tr(lang, 'partially_paid')
+        : tr(lang, 'unpaid_credit');
+    final mono = TextStyle(
+      fontFamily: lang == AppLang.en ? 'monospace' : null,
+      color: Colors.black87,
+      fontSize: 12,
+    );
 
     return Container(
       decoration: BoxDecoration(
@@ -670,23 +676,23 @@ class InvoiceBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Store Header (DMart / Mall style)
-          const Text(
-            'YASH STORES',
+          // Store Header
+          Text(
+            tr(lang, 'app_name').toUpperCase(),
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontFamily: 'monospace',
+              fontFamily: lang == AppLang.en ? 'monospace' : null,
               fontSize: 22,
               fontWeight: FontWeight.w900,
-              letterSpacing: 2.0,
+              letterSpacing: lang == AppLang.en ? 2.0 : 0.5,
               color: Colors.black,
             ),
           ),
           const SizedBox(height: 2),
           Text(
-            data['tax'] == 'NORMAL' ? 'CASH MEMO / WHOLESALE BILL' : 'TAX INVOICE (GST)',
+            data['tax'] == 'NORMAL' ? tr(lang, 'bill_title_normal') : tr(lang, 'bill_title_gst'),
             textAlign: TextAlign.center,
-            style: mono.copyWith(fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.0),
+            style: mono.copyWith(fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 0.5),
           ),
           if (data['sellerGstin'] != null)
             Text('GSTIN: ${data['sellerGstin']}', textAlign: TextAlign.center, style: mono.copyWith(fontSize: 11)),
@@ -700,18 +706,18 @@ class InvoiceBody extends StatelessWidget {
           // Bill Meta
           if (billNo != null || createdAt != null)
             _ReceiptRow(
-              billNo != null ? 'Bill No: #$billNo' : 'Preview Bill',
+              billNo != null ? "${tr(lang, 'bill_no')}: #$billNo" : 'Preview Bill',
               createdAt != null ? localDate(createdAt).split('   ').first : '',
               size: 11.5,
             ),
           _ReceiptRow(
-            "Cashier: ${data['cashier']}",
+            "${tr(lang, 'cashier')}: ${data['cashier']}",
             "${data['mode']}",
             size: 11.5,
           ),
           const SizedBox(height: 2),
           Text(
-            "Customer: ${customer?['name'] ?? 'Walk-in customer'}",
+            "${tr(lang, 'customer')}: ${customer?['name'] ?? tr(lang, 'walk_in')}",
             style: mono.copyWith(fontSize: 11.5, fontWeight: FontWeight.w600),
           ),
           if (customer?['phone'] != null)
@@ -722,18 +728,18 @@ class InvoiceBody extends StatelessWidget {
           // Column Headers
           Row(
             children: [
-              Expanded(flex: 5, child: Text('ITEM', style: mono.copyWith(fontWeight: FontWeight.bold))),
+              Expanded(flex: 5, child: Text(tr(lang, 'col_item'), style: mono.copyWith(fontWeight: FontWeight.bold))),
               SizedBox(
                 width: 44,
-                child: Text('QTY', textAlign: TextAlign.right, style: mono.copyWith(fontWeight: FontWeight.bold)),
+                child: Text(tr(lang, 'col_qty'), textAlign: TextAlign.right, style: mono.copyWith(fontWeight: FontWeight.bold)),
               ),
               SizedBox(
                 width: 68,
-                child: Text('RATE', textAlign: TextAlign.right, style: mono.copyWith(fontWeight: FontWeight.bold)),
+                child: Text(tr(lang, 'col_rate'), textAlign: TextAlign.right, style: mono.copyWith(fontWeight: FontWeight.bold)),
               ),
               SizedBox(
                 width: 72,
-                child: Text('AMT', textAlign: TextAlign.right, style: mono.copyWith(fontWeight: FontWeight.bold)),
+                child: Text(tr(lang, 'col_amt'), textAlign: TextAlign.right, style: mono.copyWith(fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -782,12 +788,12 @@ class InvoiceBody extends StatelessWidget {
               ),
             ),
           const _DashedDivider(),
-          _ReceiptRow('Total Items: ${itemLines.length}', 'Total Qty: $totalQty', size: 11.5),
+          _ReceiptRow("${tr(lang, 'total_items')}: ${itemLines.length}", "${tr(lang, 'total_qty')}: $totalQty", size: 11.5),
           const _DashedDivider(),
           // Totals Summary
-          _ReceiptRow('Subtotal', "₹${rupees(data['subtotalPaise'])}"),
+          _ReceiptRow(tr(lang, 'subtotal'), "₹${rupees(data['subtotalPaise'])}"),
           if (discount > 0)
-            _ReceiptRow('Discount', "-₹${rupees(discount)}", color: Colors.green.shade800),
+            _ReceiptRow(tr(lang, 'discount'), "-₹${rupees(discount)}", color: Colors.green.shade800),
           if (data['tax'] != 'NORMAL')
             _ReceiptRow('Taxable Value', "₹${rupees(data['taxablePaise'])}"),
           if (data['tax'] == 'LOCAL') ...[
@@ -802,7 +808,7 @@ class InvoiceBody extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
             color: Colors.grey.shade100,
             child: _ReceiptRow(
-              'NET PAYABLE',
+              tr(lang, 'net_payable'),
               '₹${rupees(totalPaise)}',
               bold: true,
               size: 16,
@@ -811,9 +817,9 @@ class InvoiceBody extends StatelessWidget {
           ),
           const _DashedDivider(doubleLine: true),
           if (paidPaise != null && duePaise != null) ...[
-            _ReceiptRow('Amount Paid', '₹${rupees(paidPaise)}', size: 12.5),
+            _ReceiptRow(tr(lang, 'amount_paid'), '₹${rupees(paidPaise)}', size: 12.5),
             _ReceiptRow(
-              'Balance / Udhaar',
+              tr(lang, 'balance_due'),
               '₹${rupees(duePaise)}',
               bold: duePaise > 0,
               color: duePaise > 0 ? Colors.red.shade800 : Colors.green.shade800,
@@ -830,7 +836,7 @@ class InvoiceBody extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  'STATUS: $statusLabel',
+                  "${tr(lang, 'status_prefix')}: $statusLabel",
                   textAlign: TextAlign.center,
                   style: mono.copyWith(
                     fontWeight: FontWeight.bold,
@@ -853,13 +859,13 @@ class InvoiceBody extends StatelessWidget {
           ],
           const _DashedDivider(),
           Text(
-            '*** THANK YOU! VISIT AGAIN ***',
+            tr(lang, 'thank_you'),
             textAlign: TextAlign.center,
             style: mono.copyWith(fontWeight: FontWeight.bold, fontSize: 12),
           ),
           const SizedBox(height: 2),
           Text(
-            'Goods once sold will be exchanged as per shop policy.',
+            tr(lang, 'policy'),
             textAlign: TextAlign.center,
             style: mono.copyWith(fontSize: 10, color: Colors.black54),
           ),
@@ -1214,7 +1220,7 @@ String thermalInvoiceHtml(Json invoice) {
 ''';
 }
 
-String receiptHtml(Json invoice) {
+String receiptHtml(Json invoice, {AppLang lang = AppLang.en}) {
   final d = invoice['details'] as Json;
   final customer = d['customer'] as Json?;
   final itemLines = rows(d['lines']);
@@ -1227,12 +1233,12 @@ String receiptHtml(Json invoice) {
   final isGst = d['tax'] != 'NORMAL';
   final isCancelled = invoice['status'] == 'CANCELLED';
   final statusLabel = isCancelled
-      ? 'CANCELLED'
+      ? tr(lang, 'cancelled')
       : duePaise == 0
-      ? 'PAID IN FULL'
+      ? tr(lang, 'paid_in_full')
       : paidPaise > 0
-      ? 'PARTIALLY PAID'
-      : 'UNPAID / CREDIT';
+      ? tr(lang, 'partially_paid')
+      : tr(lang, 'unpaid_credit');
   final statusBg = isCancelled || duePaise > 0 ? '#fef2f2' : '#ecfdf5';
   final statusFg = isCancelled || duePaise > 0 ? '#b91c1c' : '#065f46';
   final statusBd = isCancelled || duePaise > 0 ? '#fca5a5' : '#6ee7b7';
@@ -1310,64 +1316,64 @@ String receiptHtml(Json invoice) {
 <div class="wrap">
   <div class="card">
     <div class="brand">
-      <h1>YASH STORES</h1>
-      <div class="tag">${isGst ? 'TAX INVOICE (GST)' : 'CASH MEMO · RETAIL &amp; WHOLESALE'}</div>
+      <h1>${_escHtml(tr(lang, 'app_name').toUpperCase())}</h1>
+      <div class="tag">${_escHtml(isGst ? tr(lang, 'bill_title_gst') : tr(lang, 'bill_title_normal'))}</div>
       ${d['sellerGstin'] != null ? '<div class="addr">GSTIN: ${_escHtml(d['sellerGstin'])}</div>' : ''}
       ${d['sellerAddress'] != null ? '<div class="addr">${_escHtml(d['sellerAddress'])}</div>' : ''}
     </div>
     <div class="body">
       <div class="meta-box">
-        <div class="mrow"><span class="k">INVOICE NO.</span><span class="v">#${_escHtml(invoice['number'])}</span></div>
+        <div class="mrow"><span class="k">${_escHtml(tr(lang, 'bill_no'))}</span><span class="v">#${_escHtml(invoice['number'])}</span></div>
         <div class="mrow"><span class="k">DATE &amp; TIME</span><span class="v">${_escHtml(billDate)}${billTime.isNotEmpty ? ' · ${_escHtml(billTime)}' : ''}</span></div>
         <div class="mrow"><span class="k">BILLING MODE</span><span class="v">${_escHtml(d['mode'])}</span></div>
-        <div class="mrow"><span class="k">CASHIER</span><span class="v">${_escHtml(d['cashier'])}</span></div>
-        <div class="mrow"><span class="k">CUSTOMER</span><span class="v">${_escHtml(customer?['name'] ?? 'Walk-in customer')}</span></div>
+        <div class="mrow"><span class="k">${_escHtml(tr(lang, 'cashier'))}</span><span class="v">${_escHtml(d['cashier'])}</span></div>
+        <div class="mrow"><span class="k">${_escHtml(tr(lang, 'customer'))}</span><span class="v">${_escHtml(customer?['name'] ?? tr(lang, 'walk_in'))}</span></div>
         ${customer?['phone'] != null ? '<div class="mrow"><span class="k">MOBILE</span><span class="v">${_escHtml(customer!['phone'])}</span></div>' : ''}
       </div>
 
       <table class="items">
         <thead>
           <tr>
-            <th style="width:48%;">ITEM</th>
-            <th class="num" style="width:12%;">QTY</th>
-            <th class="num" style="width:20%;">RATE</th>
-            <th class="num" style="width:20%;">AMOUNT</th>
+            <th style="width:48%;">${_escHtml(tr(lang, 'col_item'))}</th>
+            <th class="num" style="width:12%;">${_escHtml(tr(lang, 'col_qty'))}</th>
+            <th class="num" style="width:20%;">${_escHtml(tr(lang, 'col_rate'))}</th>
+            <th class="num" style="width:20%;">${_escHtml(tr(lang, 'col_amt'))}</th>
           </tr>
         </thead>
         <tbody>$itemRows</tbody>
       </table>
 
       <div class="count-bar">
-        <span>Total Items: <strong>${itemLines.length}</strong></span>
-        <span>Total Qty: <strong>$totalQty</strong></span>
+        <span>${_escHtml(tr(lang, 'total_items'))}: <strong>${itemLines.length}</strong></span>
+        <span>${_escHtml(tr(lang, 'total_qty'))}: <strong>$totalQty</strong></span>
       </div>
 
       <div class="totals">
-        <div class="trow"><span>Subtotal</span><span>&#8377;${rupees(d['subtotalPaise'])}</span></div>
-        ${discountPaise > 0 ? '<div class="trow" style="color:#065f46;"><span>Discount / Savings</span><span>-&#8377;${rupees(discountPaise)}</span></div>' : ''}
+        <div class="trow"><span>${_escHtml(tr(lang, 'subtotal'))}</span><span>&#8377;${rupees(d['subtotalPaise'])}</span></div>
+        ${discountPaise > 0 ? '<div class="trow" style="color:#065f46;"><span>${_escHtml(tr(lang, 'discount'))}</span><span>-&#8377;${rupees(discountPaise)}</span></div>' : ''}
         ${isGst ? '<div class="trow"><span>Taxable Value</span><span>&#8377;${rupees(d['taxablePaise'])}</span></div>' : ''}
         ${d['tax'] == 'LOCAL' ? '<div class="trow"><span>CGST</span><span>&#8377;${rupees(d['cgstPaise'])}</span></div><div class="trow"><span>SGST</span><span>&#8377;${rupees(d['sgstPaise'])}</span></div>' : ''}
         ${d['tax'] == 'INTERSTATE' ? '<div class="trow"><span>IGST</span><span>&#8377;${rupees(d['igstPaise'])}</span></div>' : ''}
       </div>
 
       <div class="net-box">
-        <span>NET PAYABLE</span>
+        <span>${_escHtml(tr(lang, 'net_payable'))}</span>
         <span>&#8377;${rupees(totalPaise)}</span>
       </div>
 
       <div class="totals">
-        <div class="trow"><span>Amount Paid</span><span>&#8377;${rupees(paidPaise)}</span></div>
-        <div class="trow" style="color:$statusFg;"><span>Balance / Udhaar</span><span>&#8377;${rupees(duePaise)}</span></div>
+        <div class="trow"><span>${_escHtml(tr(lang, 'amount_paid'))}</span><span>&#8377;${rupees(paidPaise)}</span></div>
+        <div class="trow" style="color:$statusFg;"><span>${_escHtml(tr(lang, 'balance_due'))}</span><span>&#8377;${rupees(duePaise)}</span></div>
       </div>
 
       ${payments.isNotEmpty ? '<div class="pays">${payments.map((p) => '<div class="trow" style="font-size:10.5px;color:#475569;"><span>Paid via ${_escHtml(p['method'])}</span><span>&#8377;${rupees(p['amountPaise'])}</span></div>').join()}</div>' : ''}
 
-      <div class="status">STATUS: $statusLabel</div>
+      <div class="status">${_escHtml(tr(lang, 'status_prefix'))}: ${_escHtml(statusLabel)}</div>
       ${discountPaise > 0 ? '<div class="save">YOU SAVED &#8377;${rupees(discountPaise)} ON THIS BILL</div>' : ''}
 
       <div class="foot">
-        <div class="ty">THANK YOU FOR SHOPPING WITH US!</div>
-        <div class="pol">Goods once sold will be exchanged as per shop policy.<br/>This is a computer generated bill.</div>
+        <div class="ty">${_escHtml(tr(lang, 'thank_you'))}</div>
+        <div class="pol">${_escHtml(tr(lang, 'policy'))}</div>
       </div>
     </div>
   </div>
@@ -1386,32 +1392,66 @@ class InvoiceScreen extends ConsumerStatefulWidget {
 
 class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
   late Json invoice = widget.invoice;
+  AppLang billLang = AppLang.en; // Default bill language = English; user can toggle to GU/HI
+  Map<String, String> localizedNames = {};
+
+  Future<void> switchBillLang(AppLang next) async {
+    setState(() => billLang = next);
+    if (next == AppLang.en) return;
+    final api = ref.read(apiProvider);
+    final updated = Map<String, String>.from(localizedNames);
+    for (final line in rows(invoice['details']['lines'])) {
+      final pid = line['productId']?.toString();
+      if (pid == null) continue;
+      try {
+        final p = await api.product(pid);
+        updated[pid] = localizedProductName(line['name'].toString(), p.aliases, next);
+      } catch (_) {}
+    }
+    if (mounted) setState(() => localizedNames = updated);
+  }
+
+  Json get localizedInvoice {
+    if (billLang == AppLang.en || localizedNames.isEmpty) return invoice;
+    final details = Map<String, dynamic>.from(invoice['details'] as Json);
+    details['lines'] = [
+      for (final l in rows(details['lines']))
+        {
+          ...l,
+          if (localizedNames[l['productId']?.toString()] != null)
+            'name': localizedNames[l['productId'].toString()]!,
+        },
+    ];
+    return {...invoice, 'details': details};
+  }
+
   Future<void> send(String action) async {
+    final target = localizedInvoice;
     try {
       const channel = MethodChannel('yash_stores/invoices');
       switch (action) {
         case 'printReceipt':
-          await channel.invokeMethod('printThermal', receiptHtml(invoice));
+          await channel.invokeMethod('printThermal', receiptHtml(target, lang: billLang));
         case 'printA4':
-          await channel.invokeMethod('printHtml', invoiceHtml(invoice));
+          await channel.invokeMethod('printHtml', invoiceHtml(target));
         case 'printThermal':
-          await channel.invokeMethod('printThermal', thermalInvoiceHtml(invoice));
+          await channel.invokeMethod('printThermal', thermalInvoiceHtml(target));
         case 'shareReceiptPdf':
-          await channel.invokeMethod('sharePdfThermal', receiptHtml(invoice));
+          await channel.invokeMethod('sharePdfThermal', receiptHtml(target, lang: billLang));
         case 'shareA4Pdf':
-          await channel.invokeMethod('sharePdfA4', invoiceHtml(invoice));
+          await channel.invokeMethod('sharePdfA4', invoiceHtml(target));
         case 'shareThermalPdf':
-          await channel.invokeMethod('sharePdfThermal', thermalInvoiceHtml(invoice));
+          await channel.invokeMethod('sharePdfThermal', thermalInvoiceHtml(target));
         case 'shareReceiptImage':
-          await channel.invokeMethod('shareThermalImage', receiptHtml(invoice));
+          await channel.invokeMethod('shareThermalImage', receiptHtml(target, lang: billLang));
         case 'shareA4Image':
-          await channel.invokeMethod('shareImage', invoiceHtml(invoice));
+          await channel.invokeMethod('shareImage', invoiceHtml(target));
         case 'shareThermalImage':
-          await channel.invokeMethod('shareThermalImage', thermalInvoiceHtml(invoice));
+          await channel.invokeMethod('shareThermalImage', thermalInvoiceHtml(target));
         case 'shareText':
-          await channel.invokeMethod('share', invoiceText(invoice));
+          await channel.invokeMethod('share', invoiceText(target));
         default:
-          await channel.invokeMethod('printThermal', receiptHtml(invoice));
+          await channel.invokeMethod('printThermal', receiptHtml(target, lang: billLang));
       }
     } catch (_) {
       if (mounted)
@@ -1554,9 +1594,20 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
                 style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.bold),
               ),
             ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: SegmentedButton<AppLang>(
+              segments: [
+                for (final l in AppLang.values)
+                  ButtonSegment(value: l, label: Text(l.nativeName)),
+              ],
+              selected: {billLang},
+              onSelectionChanged: (v) => switchBillLang(v.first),
+            ),
+          ),
           Text(localDate(invoice['createdAt'])),
           const SizedBox(height: 12),
-          InvoiceBody(invoice['details'], invoiceMeta: invoice),
+          InvoiceBody(localizedInvoice['details'], invoiceMeta: localizedInvoice, lang: billLang),
           const Divider(height: 32),
           for (final r in rows(invoice['payments']))
             ListTile(
