@@ -198,6 +198,8 @@ class StoreApi extends ChangeNotifier {
       await _request('POST', '/invoices/$id/returns', body: body);
   Future<Json> adjustStock(String productId, Json body) async =>
       await _request('POST', '/products/$productId/adjust', body: body);
+  Future<Json> deleteProduct(String productId) async =>
+      await _request('DELETE', '/products/$productId');
 
   Future<List<Json>> suppliers() async => rows(await _request('GET', '/suppliers'));
   Future<Json> addSupplier(Json body) async => await _request('POST', '/suppliers', body: body);

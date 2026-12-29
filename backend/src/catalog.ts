@@ -3,6 +3,7 @@ import {
   Body,
   ConflictException,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -24,9 +25,9 @@ import { key, Options, details, priceSelection, processPhotos, Quote, saveOption
 
 class AdjustStock {
   @IsUUID('4') id!: string;
-  @IsIn(['DAMAGED', 'INCREASE', 'DECREASE']) type!: 'DAMAGED' | 'INCREASE' | 'DECREASE';
+  @IsIn(['DAMAGED', 'INCREASE', 'DECREASE', 'SET']) type!: 'DAMAGED' | 'INCREASE' | 'DECREASE' | 'SET';
   @Text(24) unit!: string;
-  @Whole(1) quantity!: number;
+  @Whole(0) quantity!: number;
   @Text(250) reason!: string;
 }
 
@@ -332,8 +333,20 @@ export class ProductsController {
       const baseUnits = pack.factor * input.quantity;
       if (!Number.isSafeInteger(baseUnits) || baseUnits > 2147483647)
         throw new BadRequestException('Quantity too large.');
-      const delta = input.type === 'INCREASE' ? baseUnits : -baseUnits;
-      if (delta < 0) {
+      if (input.type !== 'SET' && baseUnits < 1)
+        throw new BadRequestException('Quantity must be at least 1.');
+      const delta =
+        input.type === 'SET'
+          ? baseUnits - product.stock
+          : input.type === 'INCREASE'
+            ? baseUnits
+            : -baseUnits;
+      if (input.type === 'SET') {
+        await tx.product.update({
+          where: { id: productId },
+          data: { stock: baseUnits },
+        });
+      } else if (delta < 0) {
         const updated = await tx.product.updateMany({
           where: { id: productId, stock: { gte: baseUnits } },
           data: { stock: { decrement: baseUnits } },
@@ -346,22 +359,61 @@ export class ProductsController {
           data: { stock: { increment: baseUnits } },
         });
       }
-      await tx.stockMovement.create({
-        data: {
-          productId,
-          delta,
-          reason: input.type === 'DAMAGED' ? 'DAMAGED' : `ADJUSTMENT:${input.reason}`,
-          reference: input.id,
-          userId: actor.userId,
-          sessionId: actor.sessionId,
-        },
-      });
+      if (delta !== 0 || input.type !== 'SET') {
+        await tx.stockMovement.create({
+          data: {
+            productId,
+            delta,
+            reason: input.type === 'DAMAGED' ? 'DAMAGED' : `ADJUSTMENT:${input.reason}`,
+            reference: input.id,
+            userId: actor.userId,
+            sessionId: actor.sessionId,
+          },
+        });
+      }
       await audit(tx, actor, input.type === 'DAMAGED' ? 'STOCK_DAMAGED' : 'STOCK_ADJUSTED', productId);
       return tx.product.findUniqueOrThrow({
         where: { id: productId },
         omit: hidden(actor),
         include: details(actor),
       });
+    });
+  }
+
+  @Roles('OWNER', 'ADMIN')
+  @Delete(':id')
+  remove(@Current() actor: Actor, @Param('id', ParseUUIDPipe) id: string) {
+    return this.db.$transaction(async (tx) => {
+      await tx.product.findUniqueOrThrow({ where: { id } });
+      const [inv] = await tx.$queryRaw<{ c: number }[]>`
+        SELECT COUNT(*)::int AS c FROM invoices
+        WHERE EXISTS (
+          SELECT 1 FROM jsonb_array_elements(COALESCE(details->'lines', '[]'::jsonb)) AS l
+          WHERE l->>'productId' = ${id}
+        )`;
+      const [pur] = await tx.$queryRaw<{ c: number }[]>`
+        SELECT COUNT(*)::int AS c FROM purchases
+        WHERE EXISTS (
+          SELECT 1 FROM jsonb_array_elements(COALESCE(details->'lines', '[]'::jsonb)) AS l
+          WHERE l->>'productId' = ${id}
+        )`;
+      if ((inv?.c ?? 0) > 0 || (pur?.c ?? 0) > 0) {
+        await tx.product.update({
+          where: { id },
+          data: { active: false, version: { increment: 1 } },
+        });
+        await audit(tx, actor, 'PRODUCT_ARCHIVED', id);
+        return { deleted: false, archived: true, id };
+      }
+      await tx.productAlias.deleteMany({ where: { productId: id } });
+      await tx.productPack.deleteMany({ where: { productId: id } });
+      await tx.productRate.deleteMany({ where: { productId: id } });
+      await tx.productPrice.deleteMany({ where: { productId: id } });
+      await tx.productPhoto.deleteMany({ where: { productId: id } });
+      await tx.stockMovement.deleteMany({ where: { productId: id } });
+      await tx.product.delete({ where: { id } });
+      await audit(tx, actor, 'PRODUCT_DELETED', id);
+      return { deleted: true, archived: false, id };
     });
   }
 }

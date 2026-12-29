@@ -345,6 +345,86 @@ const _dict = <String, Map<AppLang, String>>{
     AppLang.hi: 'कोई ग्राहक नहीं मिला',
     AppLang.gu: 'કોઈ ગ્રાહક મળ્યો નથી',
   },
+  // Product details, stock management & delete
+  'product_details': {
+    AppLang.en: 'Product details',
+    AppLang.hi: 'प्रोडक्ट विवरण',
+    AppLang.gu: 'પ્રોડક્ટ વિગત',
+  },
+  'edit': {AppLang.en: 'Edit', AppLang.hi: 'बदलें', AppLang.gu: 'ફેરફાર'},
+  'delete': {AppLang.en: 'Delete', AppLang.hi: 'हटाएं', AppLang.gu: 'ડિલીટ'},
+  'save': {AppLang.en: 'Save', AppLang.hi: 'सेव करें', AppLang.gu: 'સેવ કરો'},
+  'available_stock': {
+    AppLang.en: 'Available stock',
+    AppLang.hi: 'उपलब्ध स्टॉक',
+    AppLang.gu: 'ઉપલબ્ધ સ્ટોક',
+  },
+  'archived': {AppLang.en: 'Archived', AppLang.hi: 'आर्काइव्ड', AppLang.gu: 'આર્કાઇવ કરેલ'},
+  'low_stock_at': {AppLang.en: 'Low stock at', AppLang.hi: 'कम स्टॉक सीमा', AppLang.gu: 'ઓછો સ્ટોક સીમા'},
+  'stock_add': {AppLang.en: 'Add', AppLang.hi: 'जोड़ें', AppLang.gu: 'ઉમેરો'},
+  'stock_set': {AppLang.en: 'Update', AppLang.hi: 'अपडेट', AppLang.gu: 'અપડેટ'},
+  'stock_remove': {AppLang.en: 'Remove', AppLang.hi: 'घटाएं', AppLang.gu: 'ઓછું કરો'},
+  'stock_adjustment': {
+    AppLang.en: 'Stock adjustment',
+    AppLang.hi: 'स्टॉक बदलाव',
+    AppLang.gu: 'સ્ટોક ફેરફાર',
+  },
+  'stock_increase_label': {
+    AppLang.en: 'Add stock (+)',
+    AppLang.hi: 'स्टॉक जोड़ें (+)',
+    AppLang.gu: 'સ્ટોક ઉમેરો (+)',
+  },
+  'stock_set_label': {
+    AppLang.en: 'Set exact stock (=)',
+    AppLang.hi: 'सही स्टॉक सेट करें (=)',
+    AppLang.gu: 'ચોક્કસ સ્ટોક સેટ કરો (=)',
+  },
+  'stock_decrease_label': {
+    AppLang.en: 'Remove stock (-)',
+    AppLang.hi: 'स्टॉक घटाएं (-)',
+    AppLang.gu: 'સ્ટોક ઓછું કરો (-)',
+  },
+  'stock_damaged_label': {
+    AppLang.en: 'Damaged stock (-)',
+    AppLang.hi: 'खराब स्टॉक (-)',
+    AppLang.gu: 'ખરાબ સ્ટોક (-)',
+  },
+  'adjust_or_damaged': {
+    AppLang.en: 'Adjust or damaged stock',
+    AppLang.hi: 'स्टॉक बदलें या खराब स्टॉक',
+    AppLang.gu: 'સ્ટોક ફેરફાર અથવા ખરાબ સ્ટોક',
+  },
+  'reason': {AppLang.en: 'Reason', AppLang.hi: 'कारण', AppLang.gu: 'કારણ'},
+  'stock_movements': {
+    AppLang.en: 'Stock movements',
+    AppLang.hi: 'स्टॉक हिस्ट्री',
+    AppLang.gu: 'સ્ટોક હિસ્ટ્રી',
+  },
+  'price_history': {
+    AppLang.en: 'Price history',
+    AppLang.hi: 'कीमत हिस्ट्री',
+    AppLang.gu: 'કિંમત હિસ્ટ્રી',
+  },
+  'delete_product': {
+    AppLang.en: 'Delete product',
+    AppLang.hi: 'प्रोडक्ट हटाएं',
+    AppLang.gu: 'પ્રોડક્ટ ડિલીટ કરો',
+  },
+  'delete_product_confirm': {
+    AppLang.en: 'Are you sure you want to delete this product? If it is used in past bills or purchases, it will be archived safely instead.',
+    AppLang.hi: 'क्या आप यह प्रोडक्ट हटाना चाहते हैं? अगर यह पुराने बिल या खरीद में है तो इसे सुरक्षित आर्काइव किया जाएगा।',
+    AppLang.gu: 'શું તમે આ પ્રોડક્ટ ડિલીટ કરવા માંગો છો? જો તે જૂના બિલ અથવા ખરીદીમાં હોય તો તે સુરક્ષિત રીતે આર્કાઇવ થશે.',
+  },
+  'product_deleted': {
+    AppLang.en: 'Product deleted.',
+    AppLang.hi: 'प्रोडक्ट हटाया गया।',
+    AppLang.gu: 'પ્રોડક્ટ ડિલીટ થયું.',
+  },
+  'product_archived': {
+    AppLang.en: 'Product used in past bills — archived safely.',
+    AppLang.hi: 'प्रोडक्ट पुराने बिल में है — आर्काइव किया गया।',
+    AppLang.gu: 'પ્રોડક્ટ જૂના બિલમાં છે — આર્કાઇવ કર્યું.',
+  },
 };
 
 String tr(AppLang lang, String key) => _dict[key]?[lang] ?? _dict[key]?[AppLang.en] ?? key;

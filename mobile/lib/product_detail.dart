@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import 'api.dart';
 import 'catalog.dart';
 import 'domain.dart';
+import 'l10n.dart';
 import 'product_form.dart';
 import 'shared.dart';
 
@@ -85,20 +86,148 @@ class ProductDetail extends ConsumerWidget {
     );
   }
 
+  Future<void> _adjustStockDialog(
+    BuildContext context,
+    WidgetRef ref,
+    Product p,
+    AppLang lang,
+    String initialType,
+  ) async {
+    final api = ref.read(apiProvider);
+    String type = initialType;
+    String unit = p.baseUnit;
+    final qtyCtrl = TextEditingController(text: initialType == 'SET' ? '${p.stock}' : '1');
+    final reasonCtrl = TextEditingController();
+    final units = p.units.map((u) => u['unit'] as String).toList();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(tr(lang, 'stock_adjustment')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: type,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: tr(lang, 'stock_adjustment')),
+                items: [
+                  DropdownMenuItem(value: 'INCREASE', child: Text(tr(lang, 'stock_increase_label'))),
+                  DropdownMenuItem(value: 'SET', child: Text(tr(lang, 'stock_set_label'))),
+                  DropdownMenuItem(value: 'DECREASE', child: Text(tr(lang, 'stock_decrease_label'))),
+                  DropdownMenuItem(value: 'DAMAGED', child: Text(tr(lang, 'stock_damaged_label'))),
+                ],
+                onChanged: (v) => setLocal(() => type = v!),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: unit,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: tr(lang, 'unit')),
+                items: [for (final u in units) DropdownMenuItem(value: u, child: Text(u))],
+                onChanged: (v) => setLocal(() => unit = v!),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: qtyCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: tr(lang, 'quantity')),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonCtrl,
+                decoration: InputDecoration(labelText: tr(lang, 'reason')),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(lang, 'cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(lang, 'save'))),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final q = int.tryParse(qtyCtrl.text.trim());
+    if (q == null || (type == 'SET' ? q < 0 : q <= 0)) return;
+    final reason = reasonCtrl.text.trim().isEmpty
+        ? (type == 'SET'
+              ? 'Stock count updated'
+              : type == 'INCREASE'
+              ? 'Stock added'
+              : 'Stock removed')
+        : reasonCtrl.text.trim();
+    try {
+      await api.adjustStock(p.id, {
+        'id': const Uuid().v4(),
+        'type': type,
+        'unit': unit,
+        'quantity': q,
+        'reason': reason,
+      });
+      ref.invalidate(productsProvider);
+      ref.invalidate(summaryProvider);
+      if (context.mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+      }
+    }
+  }
+
+  Future<void> _deleteProductDialog(BuildContext context, WidgetRef ref, Product p, AppLang lang) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr(lang, 'delete_product')),
+        content: Text(tr(lang, 'delete_product_confirm')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(lang, 'cancel'))),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr(lang, 'delete')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    try {
+      final res = await ref.read(apiProvider).deleteProduct(p.id);
+      ref.invalidate(productsProvider);
+      ref.invalidate(summaryProvider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              res['archived'] == true ? tr(lang, 'product_archived') : tr(lang, 'product_deleted'),
+            ),
+          ),
+        );
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final api = ref.watch(apiProvider);
+    final lang = ref.watch(langProvider);
     final canEdit = api.user?.canEdit ?? false;
     final p = product;
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Product details'),
+        title: Text(tr(lang, 'product_details')),
         actions: [
           if (canEdit)
             TextButton.icon(
               icon: const Icon(Icons.edit_outlined),
-              label: const Text('Edit'),
+              label: Text(tr(lang, 'edit')),
               onPressed: () async {
                 final saved = await Navigator.push<bool>(
                   context,
@@ -112,7 +241,10 @@ class ProductDetail extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          Text(p.name, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+          Text(
+            localizedProductName(p.name, p.aliases, lang),
+            style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+          ),
           Text([p.sku, ?p.brand, if (p.categoryLabel.isNotEmpty) p.categoryLabel].join('  ·  ')),
           if (p.barcode != null) Text('Barcode   ${p.barcode}'),
           if (p.description != null)
@@ -174,12 +306,15 @@ class ProductDetail extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(p.active ? 'Available stock' : 'Archived', style: theme.textTheme.labelLarge),
+                Text(
+                  p.active ? tr(lang, 'available_stock') : tr(lang, 'archived'),
+                  style: theme.textTheme.labelLarge,
+                ),
                 Text(
                   '${p.stock} × ${p.baseUnit}',
                   style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
                 ),
-                Text('Low stock at ${p.minimum}'),
+                Text('${tr(lang, 'low_stock_at')} ${p.minimum}'),
                 for (final pack in p.packs)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -187,6 +322,30 @@ class ProductDetail extends ConsumerWidget {
                       "${p.stock ~/ pack['factor']} full ${pack['unit']}  ·  ${pack['factor']} ${p.baseUnit} each",
                     ),
                   ),
+                if (canEdit) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: () => _adjustStockDialog(context, ref, p, lang, 'INCREASE'),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: Text(tr(lang, 'stock_add')),
+                      ),
+                      FilledButton.tonalIcon(
+                        onPressed: () => _adjustStockDialog(context, ref, p, lang, 'SET'),
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: Text(tr(lang, 'stock_set')),
+                      ),
+                      FilledButton.tonalIcon(
+                        onPressed: () => _adjustStockDialog(context, ref, p, lang, 'DECREASE'),
+                        icon: const Icon(Icons.remove, size: 18),
+                        label: Text(tr(lang, 'stock_remove')),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -213,91 +372,31 @@ class ProductDetail extends ConsumerWidget {
             const Divider(height: 32),
             ListTile(
               leading: const Icon(Icons.tune),
-              title: const Text('Adjust or damaged stock'),
+              title: Text(tr(lang, 'adjust_or_damaged')),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () async {
-                String type = 'DAMAGED';
-                String unit = p.baseUnit;
-                final qtyCtrl = TextEditingController(text: '1');
-                final reasonCtrl = TextEditingController();
-                final units = p.units.map((u) => u['unit'] as String).toList();
-                final ok = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => StatefulBuilder(
-                    builder: (ctx, setLocal) => AlertDialog(
-                      title: const Text('Stock adjustment'),
-                      content: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          DropdownButtonFormField<String>(
-                            initialValue: type,
-                            decoration: const InputDecoration(labelText: 'Type'),
-                            items: const [
-                              DropdownMenuItem(value: 'DAMAGED', child: Text('Damaged stock (-)')),
-                              DropdownMenuItem(value: 'DECREASE', child: Text('Manual decrease (-)')),
-                              DropdownMenuItem(value: 'INCREASE', child: Text('Manual increase (+)')),
-                            ],
-                            onChanged: (v) => setLocal(() => type = v!),
-                          ),
-                          const SizedBox(height: 12),
-                          DropdownButtonFormField<String>(
-                            initialValue: unit,
-                            decoration: const InputDecoration(labelText: 'Unit'),
-                            items: [for (final u in units) DropdownMenuItem(value: u, child: Text(u))],
-                            onChanged: (v) => setLocal(() => unit = v!),
-                          ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: qtyCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'Quantity'),
-                          ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: reasonCtrl,
-                            decoration: const InputDecoration(labelText: 'Reason'),
-                          ),
-                        ],
-                      ),
-                      actions: [
-                        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-                        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
-                      ],
-                    ),
-                  ),
-                );
-                if (ok != true || !context.mounted) return;
-                final q = int.tryParse(qtyCtrl.text.trim());
-                if (q == null || q <= 0 || reasonCtrl.text.trim().isEmpty) return;
-                try {
-                  await api.adjustStock(p.id, {
-                    'id': const Uuid().v4(),
-                    'type': type,
-                    'unit': unit,
-                    'quantity': q,
-                    'reason': reasonCtrl.text.trim(),
-                  });
-                  ref.invalidate(productsProvider);
-                  ref.invalidate(summaryProvider);
-                  if (context.mounted) Navigator.pop(context, true);
-                } catch (e) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
-                  }
-                }
-              },
+              onTap: () => _adjustStockDialog(context, ref, p, lang, 'DAMAGED'),
             ),
             ListTile(
               leading: const Icon(Icons.swap_vert),
-              title: const Text('Stock movements'),
+              title: Text(tr(lang, 'stock_movements')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => history(context, api.movements(p.id), false),
             ),
             ListTile(
               leading: const Icon(Icons.history),
-              title: const Text('Price history'),
+              title: Text(tr(lang, 'price_history')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => history(context, api.prices(p.id), true),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: theme.colorScheme.error,
+                side: BorderSide(color: theme.colorScheme.error),
+              ),
+              onPressed: () => _deleteProductDialog(context, ref, p, lang),
+              icon: const Icon(Icons.delete_outline),
+              label: Text(tr(lang, 'delete_product')),
             ),
           ],
         ],
