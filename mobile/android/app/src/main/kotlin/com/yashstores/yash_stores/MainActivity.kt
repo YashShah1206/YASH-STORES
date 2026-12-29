@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.pdf.PdfDocument
 import android.os.Handler
 import android.os.Looper
 import android.print.PrintManager
@@ -40,6 +41,8 @@ class MainActivity : FlutterActivity() {
                             startActivity(Intent.createChooser(send, "Share invoice"))
                             result.success(null)
                         }
+                        "sharePdfA4" -> shareHtmlAsPdf(invoice, 794, 1123, true, result)
+                        "sharePdfThermal" -> shareHtmlAsPdf(invoice, 420, 0, false, result)
                         "shareImage" -> shareHtmlAsImage(invoice, 960, result)
                         "shareThermalImage" -> shareHtmlAsImage(invoice, 620, result)
                         "print" -> printInvoice(invoice, false, result)
@@ -50,6 +53,75 @@ class MainActivity : FlutterActivity() {
                     result.error("ANDROID", "Cannot open the requested action", null)
                 }
             }
+    }
+
+    private fun shareHtmlAsPdf(
+        html: String,
+        widthPx: Int,
+        fixedHeightPx: Int,
+        a4Fit: Boolean,
+        result: MethodChannel.Result
+    ) {
+        printView?.destroy()
+        val page = WebView(this)
+        printView = page
+        page.setBackgroundColor(Color.WHITE)
+        page.settings.apply {
+            javaScriptEnabled = false
+            allowFileAccess = false
+            allowContentAccess = false
+            blockNetworkLoads = true
+            useWideViewPort = false
+            loadWithOverviewMode = false
+        }
+        page.layout(0, 0, widthPx, if (fixedHeightPx > 0) fixedHeightPx else 800)
+        page.webViewClient = object : WebViewClient() {
+            private var started = false
+            override fun onPageFinished(view: WebView, url: String) {
+                if (started) return
+                started = true
+                Handler(Looper.getMainLooper()).postDelayed({
+                    try {
+                        val widthSpec = View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY)
+                        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                        view.measure(widthSpec, heightSpec)
+                        val measuredH = view.measuredHeight.coerceAtLeast(300)
+                        val pageH = if (a4Fit) measuredH.coerceAtLeast(fixedHeightPx) else measuredH
+                        view.layout(0, 0, widthPx, pageH)
+
+                        val pdf = PdfDocument()
+                        val pageInfo = PdfDocument.PageInfo.Builder(widthPx, pageH, 1).create()
+                        val pdfPage = pdf.startPage(pageInfo)
+                        pdfPage.canvas.drawColor(Color.WHITE)
+                        view.draw(pdfPage.canvas)
+                        pdf.finishPage(pdfPage)
+
+                        val dir = File(cacheDir, "invoices").apply { mkdirs() }
+                        val outFile = File(dir, "Yash_Stores_Invoice.pdf")
+                        FileOutputStream(outFile).use { stream ->
+                            pdf.writeTo(stream)
+                        }
+                        pdf.close()
+
+                        val uri = FileProvider.getUriForFile(
+                            this@MainActivity,
+                            "${packageName}.fileprovider",
+                            outFile
+                        )
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/pdf"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(Intent.createChooser(send, "Share invoice PDF"))
+                        result.success(null)
+                    } catch (e: Exception) {
+                        result.error("PDF", "Could not generate invoice PDF", null)
+                    }
+                }, 300)
+            }
+        }
+        page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
     }
 
     private fun shareHtmlAsImage(html: String, widthPx: Int, result: MethodChannel.Result) {

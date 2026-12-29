@@ -1339,6 +1339,12 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
           await channel.invokeMethod('printHtml', invoiceHtml(invoice));
         case 'printThermal':
           await channel.invokeMethod('printHtml', thermalInvoiceHtml(invoice));
+        case 'shareReceiptPdf':
+          await channel.invokeMethod('sharePdfThermal', receiptHtml(invoice));
+        case 'shareA4Pdf':
+          await channel.invokeMethod('sharePdfA4', invoiceHtml(invoice));
+        case 'shareThermalPdf':
+          await channel.invokeMethod('sharePdfThermal', thermalInvoiceHtml(invoice));
         case 'shareReceiptImage':
           await channel.invokeMethod('shareThermalImage', receiptHtml(invoice));
         case 'shareA4Image':
@@ -1472,9 +1478,9 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
             icon: const Icon(Icons.share_outlined),
             onSelected: send,
             itemBuilder: (_) => const [
-              PopupMenuItem(value: 'shareReceiptImage', child: Text('Share Receipt Image (Same Format)')),
-              PopupMenuItem(value: 'shareA4Image', child: Text('Share A4 Bill Image (WhatsApp)')),
-              PopupMenuItem(value: 'shareThermalImage', child: Text('Share Shop Slip Image')),
+              PopupMenuItem(value: 'shareReceiptPdf', child: Text('Share Receipt PDF (Same Format)')),
+              PopupMenuItem(value: 'shareA4Pdf', child: Text('Share A4 Bill PDF')),
+              PopupMenuItem(value: 'shareThermalPdf', child: Text('Share Shop Slip PDF (80mm)')),
               PopupMenuItem(value: 'shareText', child: Text('Share as Text')),
             ],
           ),
