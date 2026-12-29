@@ -109,7 +109,7 @@ export async function createApp() {
   );
   app.useGlobalFilters(new DatabaseErrors());
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('Yash Stores API')
+    .setTitle('Kamlesh Stores API')
     .setDescription('Smart Wholesale Business Management System REST API')
     .setVersion('1.0')
     .addBearerAuth()

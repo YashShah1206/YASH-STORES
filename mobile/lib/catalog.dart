@@ -1,3 +1,4 @@
+import 'brand.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +27,7 @@ class CatalogScreen extends ConsumerStatefulWidget {
 }
 
 class _CatalogState extends ConsumerState<CatalogScreen> {
+  final search = TextEditingController();
   String query = '';
   String status = 'active';
   String? category;
@@ -37,6 +39,7 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
   @override
   void dispose() {
     debounce?.cancel();
+    search.dispose();
     super.dispose();
   }
 
@@ -93,6 +96,8 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: TextField(
+              controller: search,
+              textInputAction: TextInputAction.search,
               onChanged: (value) {
                 debounce?.cancel();
                 debounce = Timer(
@@ -110,7 +115,24 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
                   borderRadius: BorderRadius.circular(16),
                   borderSide: BorderSide.none,
                 ),
-                prefixIcon: const Icon(Icons.search),
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: search,
+                  builder: (ctx, v, _) => v.text.isEmpty
+                      ? const SizedBox.shrink()
+                      : IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          tooltip: 'Clear search',
+                          onPressed: () {
+                            debounce?.cancel();
+                            search.clear();
+                            setState(() {
+                              query = '';
+                              offset = 0;
+                            });
+                          },
+                        ),
+                ),
                 hintText: tr(lang, 'search_hint'),
               ),
             ),
@@ -147,7 +169,7 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
               children: [
                 Expanded(
                   child: DropdownButton<String>(
-                    value: category ?? '',
+                    value: categories.any((c) => c.id == category) ? category : '',
                     isExpanded: true,
                     underline: const SizedBox.shrink(),
                     items: [
@@ -203,7 +225,7 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
                       padding: const EdgeInsets.all(20),
                       child: Column(
                         children: [
-                          Icon(Icons.inventory_2_outlined, size: 52, color: colors.primary),
+                          const TileIcon(Icons.inventory_2_outlined, size: 70),
                           const SizedBox(height: 12),
                           Text(
                             query.isEmpty
@@ -302,11 +324,17 @@ class ProductCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(langProvider);
     final colors = Theme.of(context).colorScheme;
+
     final low = item.stock <= item.minimum;
+    final out = item.stock == 0;
+    final tone = out
+        ? colors.error
+        : low
+        ? colors.tertiary
+        : colors.primary;
+    final theme = Theme.of(context).textTheme;
     return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 10),
-      color: colors.surfaceContainerLow,
+      margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -317,7 +345,7 @@ class ProductCard extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  ProductIcon(item),
+                  ProductIcon(item, size: 54),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -325,50 +353,74 @@ class ProductCard extends ConsumerWidget {
                       children: [
                         Text(
                           localizedProductName(item.name, item.aliases, lang),
-                          style: Theme.of(
-                            context,
-                          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                          style: theme.titleMedium,
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           [item.sku, ?item.brand, if (!item.active) 'Archived'].join('  ·  '),
-                          style: TextStyle(color: colors.onSurfaceVariant),
+                          style: theme.bodySmall,
                         ),
                         if (item.aliases.isNotEmpty)
                           Text(
-                            item.aliases.join('  ·  '),
+                            item.aliases.join(' / '),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
+                            style: theme.bodySmall,
                           ),
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right),
+                  Icon(Icons.chevron_right_rounded, size: 19, color: colors.onSurfaceVariant),
                 ],
               ),
-              const SizedBox(height: 12),
+              const Divider(height: 24),
               Wrap(
-                spacing: 14,
-                runSpacing: 6,
+                spacing: 16,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  if (!inventory)
-                    Text(
-                      '₹${rupees(item.selling)} / ${item.baseUnit}',
-                      style: TextStyle(color: colors.primary, fontWeight: FontWeight.bold),
+                  if (!inventory) ...[
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(tr(lang, 'wholesale'), style: theme.bodySmall),
+                        Text(
+                          '₹${rupees(item.wholesale)}',
+                          style: theme.titleMedium!.copyWith(color: colors.primary),
+                        ),
+                      ],
                     ),
-                  if (!inventory) Text('${tr(lang, 'wholesale')} ₹${rupees(item.wholesale)}'),
-                  Text(
-                    item.stock == 0
-                        ? tr(lang, 'out_of_stock')
-                        : '${item.stock} × ${item.baseUnit}${low ? '  ·  ${tr(lang, 'low_stock')}' : ''}',
-                    style: TextStyle(
-                      color: low ? colors.error : colors.primary,
-                      fontWeight: FontWeight.w600,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(tr(lang, 'selling'), style: theme.bodySmall),
+                        Text(
+                          '₹${rupees(item.selling)} / ${item.baseUnit}',
+                          style: theme.titleSmall,
+                        ),
+                      ],
+                    ),
+                  ],
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: tone.withValues(alpha: .10),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      out
+                          ? tr(lang, 'out_of_stock')
+                          : "${item.stock} × ${item.baseUnit}${low ? ' · ${tr(lang, 'low_stock')}' : ''}",
+                      style: theme.labelMedium!.copyWith(color: tone, fontWeight: FontWeight.w700),
                     ),
                   ),
-                  if (inventory) Text('Minimum ${item.minimum}'),
+                  if (inventory) Text('Minimum ${item.minimum}', style: theme.bodySmall),
                   if (inventory)
                     for (final p in item.packs)
-                      Text("${item.stock ~/ p['factor']} full ${p['unit']}"),
+                      Text(
+                        "${item.stock ~/ p['factor']} full ${p['unit']}",
+                        style: theme.labelLarge,
+                      ),
                 ],
               ),
             ],

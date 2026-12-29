@@ -1,3 +1,4 @@
+import 'brand.dart';
 import 'package:material_ui/material_ui.dart';
 import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
@@ -92,10 +93,10 @@ class _ProductFormState extends ConsumerState<ProductForm> {
   }
 
   Widget heading(String title, IconData icon) => Padding(
-    padding: const EdgeInsets.only(top: 10, bottom: 16),
+    padding: const EdgeInsets.only(top: 18, bottom: 14),
     child: Row(
       children: [
-        Icon(icon, size: 21, color: Theme.of(context).colorScheme.primary),
+        TileIcon(icon, size: 36),
         const SizedBox(width: 10),
         Expanded(
           child: Text(

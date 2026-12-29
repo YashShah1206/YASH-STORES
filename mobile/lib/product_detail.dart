@@ -1,3 +1,4 @@
+import 'brand.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -112,9 +113,15 @@ class ProductDetail extends ConsumerWidget {
                 isExpanded: true,
                 decoration: InputDecoration(labelText: tr(lang, 'stock_adjustment')),
                 items: [
-                  DropdownMenuItem(value: 'INCREASE', child: Text(tr(lang, 'stock_increase_label'))),
+                  DropdownMenuItem(
+                    value: 'INCREASE',
+                    child: Text(tr(lang, 'stock_increase_label')),
+                  ),
                   DropdownMenuItem(value: 'SET', child: Text(tr(lang, 'stock_set_label'))),
-                  DropdownMenuItem(value: 'DECREASE', child: Text(tr(lang, 'stock_decrease_label'))),
+                  DropdownMenuItem(
+                    value: 'DECREASE',
+                    child: Text(tr(lang, 'stock_decrease_label')),
+                  ),
                   DropdownMenuItem(value: 'DAMAGED', child: Text(tr(lang, 'stock_damaged_label'))),
                 ],
                 onChanged: (v) => setLocal(() => type = v!),
@@ -175,7 +182,12 @@ class ProductDetail extends ConsumerWidget {
     }
   }
 
-  Future<void> _deleteProductDialog(BuildContext context, WidgetRef ref, Product p, AppLang lang) async {
+  Future<void> _deleteProductDialog(
+    BuildContext context,
+    WidgetRef ref,
+    Product p,
+    AppLang lang,
+  ) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -241,11 +253,36 @@ class ProductDetail extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          Text(
-            localizedProductName(p.name, p.aliases, lang),
-            style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+          StorePanel(
+            shop: false,
+            child: Row(
+              children: [
+                ProductIcon(p, size: 60),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        localizedProductName(p.name, p.aliases, lang),
+                        style: theme.textTheme.titleLarge?.copyWith(color: Colors.white),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        [
+                          p.sku,
+                          ?p.brand,
+                          if (p.categoryLabel.isNotEmpty) p.categoryLabel,
+                        ].join('  ·  '),
+                        style: const TextStyle(color: brass),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          Text([p.sku, ?p.brand, if (p.categoryLabel.isNotEmpty) p.categoryLabel].join('  ·  ')),
+          const SizedBox(height: 14),
           if (p.barcode != null) Text('Barcode   ${p.barcode}'),
           if (p.description != null)
             Padding(padding: const EdgeInsets.only(top: 10), child: Text(p.description!)),
@@ -383,7 +420,7 @@ class ProductDetail extends ConsumerWidget {
               onTap: () => history(context, api.movements(p.id), false),
             ),
             ListTile(
-              leading: const Icon(Icons.history),
+              leading: const TileIcon(Icons.history),
               title: Text(tr(lang, 'price_history')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => history(context, api.prices(p.id), true),

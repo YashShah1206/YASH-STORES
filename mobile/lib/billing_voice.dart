@@ -1,3 +1,4 @@
+import 'brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'api.dart';
@@ -78,7 +79,8 @@ class _BillingVoiceScreenState extends ConsumerState<BillingVoiceScreen> {
         setState(() {
           items = next;
           if (parsed.isNotEmpty && next.isEmpty) {
-            error = 'No matching products found for that command. Try editing the text or searching manually.';
+            error =
+                'No matching products found for that command. Try editing the text or searching manually.';
           }
         });
       }
@@ -128,9 +130,7 @@ class _BillingVoiceScreenState extends ConsumerState<BillingVoiceScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Voice billing'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        ],
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))],
       ),
       bottomNavigationBar: items.isNotEmpty
           ? SafeArea(
@@ -169,20 +169,34 @@ class _BillingVoiceScreenState extends ConsumerState<BillingVoiceScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          const StorePanel(
+            shop: false,
+            padding: EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Icon(Icons.graphic_eq_rounded, size: 32, color: brass),
+                SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    'Tap the keyboard mic and say the quantity, pack size and product name.',
+                    style: TextStyle(color: Colors.white, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
           TextField(
             controller: textCtrl,
             maxLines: 3,
             decoration: const InputDecoration(
-              labelText: 'Voice command (English / Hindi / Gujarati)',
+              labelText: 'Voice command',
               hintText: 'e.g. Add 5 boxes of Masala and 2 bags of Rice',
               prefixIcon: Icon(Icons.mic_outlined),
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            'Tip: Use your Android keyboard mic for English, Hindi, or Gujarati dictation, review/edit the text above, then tap Parse & Match.',
-            style: theme.textTheme.bodySmall,
-          ),
+          Text('Check the words, then tap Parse & Match.', style: theme.textTheme.bodySmall),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -207,7 +221,8 @@ class _BillingVoiceScreenState extends ConsumerState<BillingVoiceScreen> {
               ],
             ],
           ),
-          if (busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
+          if (busy)
+            const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
           if (error != null) Notice(error!),
           if (items.isNotEmpty) ...[
             const Divider(height: 28),
@@ -231,7 +246,10 @@ class _BillingVoiceScreenState extends ConsumerState<BillingVoiceScreen> {
                                 for (final c in item.candidates)
                                   DropdownMenuItem(
                                     value: c['id'].toString(),
-                                    child: Text(c['name'].toString(), overflow: TextOverflow.ellipsis),
+                                    child: Text(
+                                      c['name'].toString(),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
                               ],
                               onChanged: (v) {

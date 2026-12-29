@@ -1,3 +1,4 @@
+import 'brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'api.dart';
@@ -15,7 +16,9 @@ class UdhaarDashboardScreen extends ConsumerStatefulWidget {
 class _UdhaarDashboardState extends ConsumerState<UdhaarDashboardScreen> {
   late Future<Json> data = ref.read(apiProvider).outstandingDashboard();
   String q = '';
-  void reload() => setState(() => data = ref.read(apiProvider).outstandingDashboard());
+  void reload() => setState(() {
+    data = ref.read(apiProvider).outstandingDashboard();
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -39,28 +42,33 @@ class _UdhaarDashboardState extends ConsumerState<UdhaarDashboardScreen> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Card(
-                color: theme.colorScheme.errorContainer,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(tr(lang, 'total_cust_outstanding'), style: theme.textTheme.labelLarge),
-                      const SizedBox(height: 4),
-                      Text(
-                        moneyTotal(d['totalOutstandingPaise']),
-                        style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        "${tr(lang, 'overdue')}: ₹${rupees(d['totalOverduePaise'])}  ·  ${tr(lang, 'unpaid')}: ${d['unpaidInvoicesCount']}  ·  ${tr(lang, 'partial')}: ${d['partialInvoicesCount']}",
-                      ),
-                    ],
-                  ),
+              StorePanel(
+                shop: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      tr(lang, 'total_cust_outstanding'),
+                      style: const TextStyle(color: brass, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      moneyTotal(d['totalOutstandingPaise']),
+                      style: theme.textTheme.headlineMedium?.copyWith(color: Colors.white),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      "${tr(lang, 'overdue')}  ₹${rupees(d['totalOverduePaise'])}",
+                      style: const TextStyle(color: brass, fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      "${tr(lang, 'unpaid')}  ${d['unpaidInvoicesCount']}  ·  ${tr(lang, 'partial')}  ${d['partialInvoicesCount']}",
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 18),
               Text(tr(lang, 'ageing_breakdown'), style: theme.textTheme.titleMedium),
               const SizedBox(height: 6),
               Wrap(

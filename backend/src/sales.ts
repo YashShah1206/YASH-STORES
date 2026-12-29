@@ -409,7 +409,7 @@ export class SalesController {
     return (
       existing ?? {
         id: 1,
-        shopName: 'Yash Stores',
+        shopName: 'Kamlesh Stores',
         address: null,
         phone: null,
         email: null,

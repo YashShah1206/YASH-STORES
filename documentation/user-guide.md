@@ -1,16 +1,36 @@
-# Phone acceptance checklist for Phase 1
+# Kamlesh Stores on Android
 
-Use these checks after completing [Windows setup](windows-setup.md). They have not been verified on an Android device yet. Use fictional entries only. The local development catalogue has no automatic reset.
+The version 0.4.1 phone build uses the existing hosted service. Use your current account. On the sign-in screen, use the language menu to choose English, Hindi or Gujarati. Tap the device name to edit it. Use the account initial at the top right to sign out.
 
-1. Open the debug app. Sign in as the owner. Give the phone a recognizable device label.
-2. In **Team**, add separate test accounts for an admin, billing user and viewer. Use distinct passwords. Do not share the owner login.
-3. Open **Categories**. Create a category, then add a subcategory by selecting the first one as its parent. Rename the child. Verify that a duplicate name under the same parent is rejected.
-4. In **Products**, tap **+ Product**. Enter a new name, SKU, category and smallest inventory unit. Add opening stock of 25 and a minimum of 5. Set purchase, selling and wholesale prices to ₹9, ₹12 and ₹10.50 respectively. Check the quantity and prices after saving.
-5. Search by part of the name, SKU and brand. Try a duplicate SKU with different casing. Only one product should exist. Check that fractional stock and prices with more than two decimal places are refused.
-6. Edit the threshold and save. The stock and unit must stay unchanged. Archive the product and confirm that it appears under **Archived**. Edit it there and turn **Active** back on.
-7. Use the account icon to sign out. Check that the admin can edit products, while billing and viewer users cannot see purchase costs or change the catalogue. Only the owner should see **Team**.
-8. On another connected test device or a second client session, open the same product and save an edit. The first device's old edit should fail. Close and reopen the form, then review before re-entering the change.
-9. Sign in again after closing the app. When the network is available the phone should restore a valid session. Disable a staff account from the owner login and check that further protected requests from that account fail.
-10. Disconnect the API while loading the list. Verify that the error offers a retry and an unsuccessful save is not reported as successful. Restart the API and reconnect. Check light and dark system themes and a small phone screen.
+## Main tabs
 
-Use refresh to see other devices' changes. Live updates, sales, aliases, stock adjustments and offline operation belong to later phases. If a save times out, check the catalogue before re-entering data.
+| Tab | What you can do |
+| --- | --- |
+| Home | Tap today's sales to view the day's invoices. Open customer dues for unpaid bills. Use the stock rows to see low or empty items. Read the quick actions for customers, invoices, purchases and expenses. |
+| Products | Search by name, alias, brand, barcode or SKU. Filter by category and open a product to see prices, packs and stock. Authorized users can add aliases or edit products. |
+| Billing | Choose the customer and price type, then add products by search, camera suggestions or a dictated command. Review suggested matches before adding them. |
+| Stock | Filter by availability or category and check the minimum quantity. The inventory balance uses the product's smallest unit. |
+| Settings | Find categories, team access, devices and activity in store management. Set the language and UPI details in preferences. Business records and reports are grouped below. |
+
+Available controls depend on your role. Only the owner manages staff. Use separate staff accounts and manage signed-in phones through **My devices**.
+
+## Preview and save a bill
+
+1. Open **Billing** and choose wholesale or selling prices. Select the retailer before reviewing to apply retailer pricing. Choose the pack size and quantity. To sell boxes and loose units of the same item, add a line for each pack size.
+2. Set any discount and the invoice type. Use only verified tax settings. Choose **Review bill** to see the calculated amounts. You can go back at this point without posting the sale.
+3. Check the customer, total, payment method and amount received. For a balance due, select a customer. Confirm receipt of funds independently before recording a payment.
+4. Use **Save invoice** only when the sale is intended. It affects inventory and accounts. If confirmation is interrupted, retry the saved request before creating another bill.
+5. Use the printer menu for A4, receipt or 80 mm output. Choose a compatible printer or Save as PDF. The share menu lets you choose the format. Check the recipient and preview before sending.
+6. Reopen existing bills in **Settings → Invoices**. Select an unpaid bill to collect a later payment. Check the new balance and payment history.
+
+## Share a bill in Gujarati, Hindi or English
+
+1. Open a saved invoice. It starts in your app language. Choose **ગુજરાતી**, **हिन्दी** or **English** above the bill to change the preview, messages, PDF, image and printed copies for this invoice.
+2. Check the customer number or enter it when prompted. Use 10 digits for an Indian mobile or include the international country code with a leading +. Editing the number here changes only the current sharing destination.
+3. Choose **PDF + message on WhatsApp**, **Text** or **Image**. If WhatsApp shows a contact list for a file, choose the matching recipient. Check the chat and the bill, then tap **Send** in WhatsApp.
+
+Customer details, invoice numbers and tax identifiers stay as recorded. For a product with a custom name, open **Products → Edit → Alternative names** and enter each local name on its own line. Reopen the bill while connected to load the saved names.
+
+## Testing and recovery
+
+Use a separate test database for trial sales and returns. Downloaded reports and invoices may contain private customer information. The application update keeps the previous package ID. Avoid uninstalling to change designs. The old installer, source snapshots, local database dump and recovery notes are kept privately in the project's local backup folder.

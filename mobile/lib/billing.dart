@@ -1,3 +1,4 @@
+import 'brand.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -73,9 +74,7 @@ class _BillingState extends ConsumerState<BillingScreen> {
     if (cart.any((l) => l.product.id == p.id && l.product.version != p.version)) {
       return 'This product changed. Remove its older lines first.';
     }
-    final same = cart
-        .where((l) => l.product.id == p.id && l.unit == line.unit)
-        .firstOrNull;
+    final same = cart.where((l) => l.product.id == p.id && l.unit == line.unit).firstOrNull;
     if (same != null && same.overridePaise != line.overridePaise) {
       return 'Edit the existing ${line.unit} line to change its price.';
     }
@@ -105,9 +104,7 @@ class _BillingState extends ConsumerState<BillingScreen> {
   Future<void> openVoice() async {
     await Navigator.push<int>(
       context,
-      MaterialPageRoute(
-        builder: (_) => BillingVoiceScreen(onAdd: addLineToCart),
-      ),
+      MaterialPageRoute(builder: (_) => BillingVoiceScreen(onAdd: addLineToCart)),
     );
   }
 
@@ -270,7 +267,9 @@ class _BillingState extends ConsumerState<BillingScreen> {
                   child: FilledButton.icon(
                     onPressed: review,
                     icon: const Icon(Icons.receipt_long),
-                    label: Text("${tr(lang, 'review_bill')}  ·  ${cart.length} ${tr(lang, 'lines')}"),
+                    label: Text(
+                      "${tr(lang, 'review_bill')}  ·  ${cart.length} ${tr(lang, 'lines')}",
+                    ),
                   ),
                 ),
               )
@@ -290,29 +289,32 @@ class _BillingState extends ConsumerState<BillingScreen> {
                 child: const Text('Retry saved request'),
               ),
             ] else if (!blocked && canSell) ...[
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const CircleAvatar(child: Icon(Icons.storefront_outlined)),
-                title: Text(customer?['name'] ?? tr(lang, 'walk_in')),
-                subtitle: Text(
-                  customer == null ? tr(lang, 'walk_in_hint') : 'Code  ·  ${customer!['code']}',
+              Card(
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  leading: const TileIcon(Icons.storefront_rounded),
+                  title: Text(customer?['name'] ?? tr(lang, 'walk_in')),
+                  subtitle: Text(
+                    customer == null ? tr(lang, 'walk_in_hint') : 'Code  ·  ${customer!['code']}',
+                  ),
+                  trailing: customer == null
+                      ? const Icon(Icons.chevron_right)
+                      : IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: () => setState(() => customer = null),
+                        ),
+                  onTap: !ready
+                      ? null
+                      : () async {
+                          final picked = await Navigator.push<Json>(
+                            context,
+                            MaterialPageRoute(builder: (_) => const CustomersScreen(pick: true)),
+                          );
+                          if (picked != null && mounted) setState(() => customer = picked);
+                        },
                 ),
-                trailing: customer == null
-                    ? const Icon(Icons.chevron_right)
-                    : IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () => setState(() => customer = null),
-                      ),
-                onTap: !ready
-                    ? null
-                    : () async {
-                        final picked = await Navigator.push<Json>(
-                          context,
-                          MaterialPageRoute(builder: (_) => const CustomersScreen(pick: true)),
-                        );
-                        if (picked != null && mounted) setState(() => customer = picked);
-                      },
               ),
+              const SizedBox(height: 12),
               SegmentedButton<String>(
                 segments: [
                   ButtonSegment(value: 'WHOLESALE', label: Text(tr(lang, 'wholesale'))),
@@ -348,19 +350,32 @@ class _BillingState extends ConsumerState<BillingScreen> {
                 ],
               ),
               if (cart.isEmpty) ...[
-                const SizedBox(height: 36),
-                Icon(Icons.shopping_bag_outlined, size: 52, color: theme.colorScheme.primary),
-                const SizedBox(height: 12),
-                Text(
-                  tr(lang, 'start_new_bill'),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleLarge,
+                const SizedBox(height: 20),
+                StorePanel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Icon(Icons.shopping_bag_outlined, size: 28, color: brass),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        tr(lang, 'start_new_bill'),
+                        style: theme.textTheme.titleLarge!.copyWith(color: Colors.white),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        tr(lang, 'start_bill_hint'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          height: 1.4,
+                          shadows: [Shadow(color: ink, blurRadius: 5)],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                Text(
-                  tr(lang, 'start_bill_hint'),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 32),
               ],
               for (final line in cart)
                 Card(
@@ -372,7 +387,9 @@ class _BillingState extends ConsumerState<BillingScreen> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: ProductIcon(line.product, size: 42),
-                          title: Text(localizedProductName(line.product.name, line.product.aliases, lang)),
+                          title: Text(
+                            localizedProductName(line.product.name, line.product.aliases, lang),
+                          ),
                           subtitle: Text(
                             "${line.unit}  ·  ${line.overridePaise != null ? '₹${rupees(line.overridePaise!)}' : 'Auto price'}",
                           ),
@@ -396,7 +413,7 @@ class _BillingState extends ConsumerState<BillingScreen> {
                             IconButton(
                               tooltip: 'Remove',
                               onPressed: ready ? () => setState(() => cart.remove(line)) : null,
-                              icon: const Icon(Icons.delete_outline),
+                              icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
                             ),
                           ],
                         ),
@@ -449,19 +466,21 @@ class _BillingState extends ConsumerState<BillingScreen> {
               ],
             ],
             if (cart.isEmpty) ...[
-              const Divider(height: 28),
-              ListTile(
-                leading: const Icon(Icons.receipt_long_outlined),
-                title: const Text('Previous invoices'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openInvoices(context),
-              ),
-              ListTile(
-                leading: const Icon(Icons.account_balance_wallet_outlined),
-                title: const Text('Outstanding payments'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openInvoices(context, outstanding: true),
-              ),
+              const SizedBox(height: 18),
+              TileGroup([
+                ListTile(
+                  leading: const TileIcon(Icons.receipt_long_outlined),
+                  title: const Text('Previous invoices'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => openInvoices(context),
+                ),
+                ListTile(
+                  leading: const TileIcon(Icons.account_balance_wallet_outlined),
+                  title: const Text('Outstanding payments'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => openInvoices(context, outstanding: true),
+                ),
+              ]),
             ],
           ],
         ),
@@ -483,7 +502,8 @@ class _LineDialogState extends State<_LineDialog> {
   late String unit = widget.old?.unit ?? widget.product.baseUnit;
   late String qty = (widget.old?.quantity ?? 1).toString();
   late String price = widget.old?.overridePaise == null ? '' : rupees(widget.old!.overridePaise!);
-  bool byTotal = false; // false = rate per unit, true = total price for full qty (e.g. 100 pan = ₹110)
+  bool byTotal =
+      false; // false = rate per unit, true = total price for full qty (e.g. 100 pan = ₹110)
   String? error;
 
   int? _unitOverride(int n) {
@@ -635,12 +655,12 @@ class _ReviewState extends ConsumerState<ReviewScreen> {
         padding: const EdgeInsets.all(18),
         children: [
           InvoiceBody({...data, if (customer != null) 'customer': customer}, lang: lang),
-          const Divider(height: 32),
+          SectionLabel(tr(lang, 'payment_method')),
           Card(
             elevation: 0,
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-              leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+              leading: const TileIcon(Icons.person_outline),
               title: Text(customer?['name'] ?? tr(lang, 'walk_in')),
               subtitle: Text(
                 customer != null
@@ -692,34 +712,26 @@ class _ReviewState extends ConsumerState<ReviewScreen> {
               onChanged: (v) => setState(() => received = v),
             ),
             const SizedBox(height: 12),
-            PaymentField(
-              receivedMethod,
-              changed: (v) => setState(() => receivedMethod = v),
-            ),
+            PaymentField(receivedMethod, changed: (v) => setState(() => receivedMethod = v)),
           ],
           if (actualMethod == 'UPI' && paid != null && paid > 0 && paid <= total) ...[
             const SizedBox(height: 12),
-            UpiQrCard(
-              amountPaise: paid,
-              note: 'Kamlesh Stores Bill',
-            ),
+            UpiQrCard(amountPaise: paid, note: 'Kamlesh Stores Bill'),
           ],
           const SizedBox(height: 14),
           if (paid != null && paid <= total && (paid > 0 || isCredit))
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: total - paid > 0 ? Colors.red.shade50 : Colors.green.shade50,
+                color: total - paid > 0 ? const Color(0xffFFF1DB) : const Color(0xffDDF7EE),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: total - paid > 0 ? Colors.red.shade300 : Colors.green.shade300,
-                ),
+                border: Border.all(color: total - paid > 0 ? const Color(0xffEDCE94) : seaGlass),
               ),
               child: Text(
                 "${tr(lang, 'paid_now')}: ₹${rupees(paid)}  ·  ${tr(lang, 'remaining_udhaar')}: ₹${rupees(total - paid)}",
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  color: total - paid > 0 ? Colors.red.shade900 : Colors.green.shade900,
+                  color: total - paid > 0 ? const Color(0xff79460C) : jade,
                 ),
               ),
             )
@@ -731,10 +743,10 @@ class _ReviewState extends ConsumerState<ReviewScreen> {
           FilledButton(
             onPressed: valid
                 ? () => Navigator.pop(context, {
-                      'method': actualMethod,
-                      'paidPaise': paid,
-                      if (selectedCustomer != null) 'customerId': selectedCustomer!['id'],
-                    })
+                    'method': actualMethod,
+                    'paidPaise': paid,
+                    if (selectedCustomer != null) 'customerId': selectedCustomer!['id'],
+                  })
                 : null,
             child: Text("${tr(lang, 'save_invoice')}  ·  ₹${rupees(total)}"),
           ),

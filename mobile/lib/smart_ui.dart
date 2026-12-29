@@ -1,3 +1,4 @@
+import 'brand.dart';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -17,7 +18,9 @@ class BusinessDashboardScreen extends ConsumerStatefulWidget {
 class _BusinessDashboardState extends ConsumerState<BusinessDashboardScreen> {
   String period = 'today';
   late Future<Json> data = ref.read(apiProvider).dashboard(period: period);
-  void reload() => setState(() => data = ref.read(apiProvider).dashboard(period: period));
+  void reload() => setState(() {
+    data = ref.read(apiProvider).dashboard(period: period);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -63,27 +66,60 @@ class _BusinessDashboardState extends ConsumerState<BusinessDashboardScreen> {
                 if (!state.hasData) return const Center(child: CircularProgressIndicator());
                 final d = state.data!;
                 Widget tile(String label, String value) => Card(
-                  child: ListTile(
-                    title: Text(label),
-                    trailing: Text(value, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(15),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 4,
+                      children: [
+                        Text(label),
+                        Text(value, style: theme.textTheme.titleMedium),
+                      ],
+                    ),
                   ),
                 );
                 return ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
+                    StorePanel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            'Net sales',
+                            style: TextStyle(fontWeight: FontWeight.w600, color: brass),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            "₹${rupees(d['netSalesPaise'])}",
+                            style: theme.textTheme.headlineMedium?.copyWith(color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     tile('Sales', "₹${rupees(d['salesPaise'])}"),
                     tile('Sales returns', "₹${rupees(d['salesReturnsPaise'])}"),
-                    tile('Net sales', "₹${rupees(d['netSalesPaise'])}"),
-                    if (d['purchasesPaise'] != null) tile('Purchases', "₹${rupees(d['purchasesPaise'])}"),
-                    if (d['grossProfitPaise'] != null) tile('Gross profit', "₹${rupees(d['grossProfitPaise'])}"),
-                    if (d['expensesPaise'] != null) tile('Expenses', "₹${rupees(d['expensesPaise'])}"),
-                    if (d['netProfitPaise'] != null) tile('Net profit', "₹${rupees(d['netProfitPaise'])}"),
+
+                    if (d['purchasesPaise'] != null)
+                      tile('Purchases', "₹${rupees(d['purchasesPaise'])}"),
+                    if (d['grossProfitPaise'] != null)
+                      tile('Gross profit', "₹${rupees(d['grossProfitPaise'])}"),
+                    if (d['expensesPaise'] != null)
+                      tile('Expenses', "₹${rupees(d['expensesPaise'])}"),
+                    if (d['netProfitPaise'] != null)
+                      tile('Net profit', "₹${rupees(d['netProfitPaise'])}"),
                     if (d['inventoryValuePaise'] != null)
                       tile('Inventory value', moneyTotal(d['inventoryValuePaise'])),
                     tile('Customer outstanding', moneyTotal(d['customerOutstandingPaise'])),
                     if (d['supplierOutstandingPaise'] != null)
                       tile('Supplier outstanding', moneyTotal(d['supplierOutstandingPaise'])),
-                    tile('Products (low / out)', "${d['totalProducts']} (${d['lowStockCount']} / ${d['outOfStockCount']})"),
+                    tile(
+                      'Products (low / out)',
+                      "${d['totalProducts']} (${d['lowStockCount']} / ${d['outOfStockCount']})",
+                    ),
                     const SizedBox(height: 12),
                     Text(d['accountingNote'] ?? '', style: theme.textTheme.bodySmall),
                   ],
@@ -107,7 +143,9 @@ class _ReportsState extends ConsumerState<ReportsScreen> {
   String type = 'daily';
   String period = 'month';
   late Future<Json> data = ref.read(apiProvider).report(type, period: period);
-  void reload() => setState(() => data = ref.read(apiProvider).report(type, period: period));
+  void reload() => setState(() {
+    data = ref.read(apiProvider).report(type, period: period);
+  });
 
   Future<void> exportFile(String format) async {
     try {
@@ -117,7 +155,8 @@ class _ReportsState extends ConsumerState<ReportsScreen> {
         SnackBar(content: Text('Generated ${type.toUpperCase()} $format (${bytes.length} bytes).')),
       );
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
     }
   }
 
@@ -144,8 +183,16 @@ class _ReportsState extends ConsumerState<ReportsScreen> {
       appBar: AppBar(
         title: const Text('Reports & exports'),
         actions: [
-          IconButton(tooltip: 'Export CSV (Excel)', icon: const Icon(Icons.table_chart_outlined), onPressed: () => exportFile('csv')),
-          IconButton(tooltip: 'Export PDF', icon: const Icon(Icons.picture_as_pdf_outlined), onPressed: () => exportFile('pdf')),
+          IconButton(
+            tooltip: 'Export CSV (Excel)',
+            icon: const Icon(Icons.table_chart_outlined),
+            onPressed: () => exportFile('csv'),
+          ),
+          IconButton(
+            tooltip: 'Export PDF',
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            onPressed: () => exportFile('pdf'),
+          ),
         ],
       ),
       body: Column(
@@ -158,7 +205,10 @@ class _ReportsState extends ConsumerState<ReportsScreen> {
                   child: DropdownButtonFormField<String>(
                     initialValue: type,
                     decoration: const InputDecoration(labelText: 'Report'),
-                    items: [for (final t in types) DropdownMenuItem(value: t, child: Text(t.toUpperCase()))],
+                    items: [
+                      for (final t in types)
+                        DropdownMenuItem(value: t, child: Text(t.toUpperCase())),
+                    ],
                     onChanged: (v) {
                       type = v!;
                       reload();
@@ -195,16 +245,20 @@ class _ReportsState extends ConsumerState<ReportsScreen> {
                 final d = state.data!;
                 final headers = (d['headers'] as List).cast<String>();
                 final reportRows = (d['rows'] as List).cast<List>();
-                if (reportRows.isEmpty) return const Center(child: Text('No records for this period'));
+                if (reportRows.isEmpty)
+                  return const Center(child: Text('No records for this period'));
                 return ListView.builder(
                   itemCount: reportRows.length,
                   itemBuilder: (_, i) {
                     final r = reportRows[i];
                     return ListTile(
                       title: Text(r.first.toString()),
-                      subtitle: Text([
-                        for (var c = 1; c < r.length && c < headers.length; c++) '${headers[c]}: ${r[c]}',
-                      ].join('  ·  ')),
+                      subtitle: Text(
+                        [
+                          for (var c = 1; c < r.length && c < headers.length; c++)
+                            '${headers[c]}: ${r[c]}',
+                        ].join('  ·  '),
+                      ),
                     );
                   },
                 );
@@ -225,7 +279,9 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 
 class _NotificationsState extends ConsumerState<NotificationsScreen> {
   late Future<List<Json>> alerts = ref.read(apiProvider).notifications();
-  void reload() => setState(() => alerts = ref.read(apiProvider).notifications());
+  void reload() => setState(() {
+    alerts = ref.read(apiProvider).notifications();
+  });
 
   Future<void> openPrefs() async {
     final current = await ref.read(apiProvider).notificationPrefs();
@@ -263,7 +319,14 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
     );
     if (ok != true || !mounted) return;
     await ref.read(apiProvider).saveNotificationPrefs({
-      for (final k in ['lowStock', 'outOfStock', 'customerReminders', 'supplierReminders', 'syncFailures', 'dailySummary'])
+      for (final k in [
+        'lowStock',
+        'outOfStock',
+        'customerReminders',
+        'supplierReminders',
+        'syncFailures',
+        'dailySummary',
+      ])
         k: state[k] == true,
     });
     if (mounted) reload();
@@ -340,7 +403,12 @@ class _SmartToolsState extends ConsumerState<SmartToolsScreen> {
 
   Future<void> runCameraMatch(ImageSource source) async {
     try {
-      final file = await ImagePicker().pickImage(source: source, maxWidth: 800, maxHeight: 800, imageQuality: 75);
+      final file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 75,
+      );
       if (file == null) return;
       setState(() {
         busy = true;
@@ -384,7 +452,9 @@ class _SmartToolsState extends ConsumerState<SmartToolsScreen> {
               subtitle: Text(
                 rows(item['matches']).isEmpty
                     ? 'No confident match found'
-                    : rows(item['matches']).map((m) => "${m['name']} [${m['matchedUnit']}]").join(', '),
+                    : rows(
+                        item['matches'],
+                      ).map((m) => "${m['name']} [${m['matchedUnit']}]").join(', '),
               ),
               trailing: item['confident'] == true
                   ? const Icon(Icons.check_circle_outline)
@@ -392,7 +462,10 @@ class _SmartToolsState extends ConsumerState<SmartToolsScreen> {
             ),
           ),
         const Divider(height: 32),
-        Text('Camera product match (local fingerprint)', style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          'Camera product match (local fingerprint)',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -417,7 +490,12 @@ class _SmartToolsState extends ConsumerState<SmartToolsScreen> {
           ListTile(
             leading: ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: Image.memory(base64Decode(m['thumb']), width: 48, height: 48, fit: BoxFit.cover),
+              child: Image.memory(
+                base64Decode(m['thumb']),
+                width: 48,
+                height: 48,
+                fit: BoxFit.cover,
+              ),
             ),
             title: Text(m['name']),
             subtitle: Text("SKU ${m['sku']}  ·  Confidence ${(m['confidence'] * 100).round()}%"),
@@ -442,7 +520,9 @@ class SyncHistoryScreen extends ConsumerStatefulWidget {
 
 class _SyncHistoryState extends ConsumerState<SyncHistoryScreen> {
   late Future<List<Json>> data = ref.read(apiProvider).syncHistory();
-  void reload() => setState(() => data = ref.read(apiProvider).syncHistory());
+  void reload() => setState(() {
+    data = ref.read(apiProvider).syncHistory();
+  });
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -465,7 +545,9 @@ class _SyncHistoryState extends ConsumerState<SyncHistoryScreen> {
                 row['status'] == 'SYNCED' ? Icons.cloud_done_outlined : Icons.sync_problem_outlined,
               ),
               title: Text("${row['status']}  ·  ${row['device']}"),
-              subtitle: Text("${row['message'] ?? row['invoiceId']}\n${localDate(row['createdAt'])}"),
+              subtitle: Text(
+                "${row['message'] ?? row['invoiceId']}\n${localDate(row['createdAt'])}",
+              ),
             );
           },
         );

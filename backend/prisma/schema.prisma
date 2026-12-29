@@ -406,7 +406,7 @@ model SyncLog {
 
 model BusinessSettings {
   id               Int      @id @default(1)
-  shopName         String   @default("Yash Stores") @db.VarChar(120)
+  shopName         String   @default("Kamlesh Stores") @db.VarChar(120)
   address          String?  @db.VarChar(250)
   phone            String?  @db.VarChar(20)
   email            String?  @db.VarChar(120)

@@ -1,3 +1,4 @@
+import 'brand.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -38,93 +39,12 @@ final routerProvider = Provider<GoRouter>((ref) {
 class StoreApp extends ConsumerWidget {
   const StoreApp({super.key});
 
-  ThemeData theme(Brightness brightness) {
-    final isDark = brightness == Brightness.dark;
-    const emerald = Color(0xFF0B4F3A);
-    const gold = Color(0xFFC99A2E);
-    final colors = ColorScheme.fromSeed(
-      seedColor: emerald,
-      brightness: brightness,
-      primary: isDark ? const Color(0xFF4FB28F) : emerald,
-      secondary: isDark ? const Color(0xFFE0B85A) : gold,
-    );
-    final bg = isDark ? const Color(0xFF0E1512) : const Color(0xFFF3F6F4);
-    final cardBg = isDark ? const Color(0xFF17221E) : Colors.white;
-    final outline = isDark ? const Color(0xFF283A33) : const Color(0xFFDDE5E1);
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: colors,
-      scaffoldBackgroundColor: bg,
-      appBarTheme: AppBarThemeData(
-        backgroundColor: isDark ? const Color(0xFF131D19) : Colors.white,
-        foregroundColor: isDark ? Colors.white : const Color(0xFF0E2920),
-        elevation: 0,
-        scrolledUnderElevation: 1,
-        surfaceTintColor: Colors.transparent,
-        centerTitle: false,
-      ),
-      cardTheme: CardThemeData(
-        color: cardBg,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: outline),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationThemeData(
-        filled: true,
-        fillColor: cardBg,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: outline),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: outline),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: colors.primary, width: 1.6),
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 52),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 48),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          side: BorderSide(color: outline, width: 1.2),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: isDark ? const Color(0xFF131D19) : Colors.white,
-        indicatorColor: isDark ? emerald.withValues(alpha: 0.45) : const Color(0xFFDCEEE7),
-        elevation: 2,
-        height: 68,
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => TextStyle(
-            fontSize: 11.5,
-            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-          ),
-        ),
-      ),
-      dividerTheme: DividerThemeData(color: outline, thickness: 1),
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
     title: 'Kamlesh Stores',
     debugShowCheckedModeBanner: false,
-    theme: theme(Brightness.light),
-    darkTheme: theme(Brightness.dark),
+    theme: storeTheme(Brightness.light),
+    darkTheme: storeTheme(Brightness.dark),
     routerConfig: ref.watch(routerProvider),
   );
 }
@@ -141,6 +61,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final device = TextEditingController(text: 'Android phone');
   bool busy = true;
   bool obscure = true;
+  bool editDevice = false;
   String? error;
 
   @override
@@ -161,6 +82,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> login() async {
     if (busy) return;
+    if (username.text.trim().isEmpty || password.text.isEmpty || device.text.trim().isEmpty) {
+      setState(() => error = tr(ref.read(langProvider), 'check_sign_in'));
+      return;
+    }
     setState(() {
       busy = true;
       error = null;
@@ -185,110 +110,158 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final lang = ref.watch(langProvider);
+    String t(String key) => tr(lang, key);
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(26),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      width: 68,
-                      height: 68,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF0B4F3A), Color(0xFF147254)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFC99A2E), width: 1.8),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF0B4F3A).withValues(alpha: 0.25),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
+              constraints: const BoxConstraints(maxWidth: 430),
+              child: AutofillGroup(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    StorePanel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              const StoreMark(size: 60),
+                              const Spacer(),
+                              PopupMenuButton<AppLang>(
+                                tooltip: t('language'),
+                                initialValue: lang,
+                                onSelected: ref.read(langProvider.notifier).setLang,
+                                itemBuilder: (_) => [
+                                  for (final l in AppLang.values)
+                                    PopupMenuItem(value: l, child: Text(l.nativeName)),
+                                ],
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.language_rounded,
+                                        size: 18,
+                                        color: Colors.white,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        lang.nativeName,
+                                        style: const TextStyle(color: Colors.white),
+                                      ),
+                                      const Icon(Icons.arrow_drop_down, color: Colors.white),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 32),
+                          Text(
+                            t('app_name'),
+                            style: theme.textTheme.headlineMedium!.copyWith(
+                              color: Colors.white,
+                              shadows: const [Shadow(color: ink, blurRadius: 8)],
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            t('store_type'),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: brass,
+                              letterSpacing: .5,
+                            ),
                           ),
                         ],
                       ),
-                      child: const Icon(
-                        Icons.storefront_rounded,
-                        color: Color(0xFFF6E3AD),
-                        size: 36,
+                    ),
+                    const SizedBox(height: 26),
+                    Text(t('welcome'), style: theme.textTheme.headlineSmall),
+                    const SizedBox(height: 5),
+                    Text(
+                      t('login_hint'),
+                      style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 22),
+                    TextField(
+                      controller: username,
+                      autocorrect: false,
+                      autofillHints: const [AutofillHints.username],
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(
+                        labelText: t('username_label'),
+                        prefixIcon: const Icon(Icons.person_outline_rounded),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 22),
-                  Text(
-                    'Kamlesh Stores',
-                    style: theme.textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Wholesale & Retail Business Suite',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  TextField(
-                    controller: username,
-                    autocorrect: false,
-                    decoration: const InputDecoration(
-                      labelText: 'Username',
-                      prefixIcon: Icon(Icons.person_outline),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: password,
-                    obscureText: obscure,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        onPressed: () => setState(() => obscure = !obscure),
-                        icon: Icon(
-                          obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: password,
+                      obscureText: obscure,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      autofillHints: const [AutofillHints.password],
+                      onSubmitted: (_) => login(),
+                      decoration: InputDecoration(
+                        labelText: t('password_label'),
+                        prefixIcon: const Icon(Icons.lock_outline_rounded),
+                        suffixIcon: IconButton(
+                          tooltip: t(obscure ? 'show_password' : 'hide_password'),
+                          onPressed: () => setState(() => obscure = !obscure),
+                          icon: Icon(
+                            obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: device,
-                    decoration: const InputDecoration(
-                      labelText: 'Device name',
-                      prefixIcon: Icon(Icons.phone_android),
+                    if (error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 14),
+                        child: Text(error!, style: TextStyle(color: theme.colorScheme.error)),
+                      ),
+                    const SizedBox(height: 22),
+                    FilledButton(
+                      onPressed: busy ? null : login,
+                      child: busy
+                          ? const SizedBox.square(
+                              dimension: 21,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(t('login_action')),
+                                const SizedBox(width: 10),
+                                const Icon(Icons.arrow_forward_rounded, size: 19),
+                              ],
+                            ),
                     ),
-                    onSubmitted: (_) => login(),
-                  ),
-                  if (error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: Text(error!, style: TextStyle(color: theme.colorScheme.error)),
-                    ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: busy ? null : login,
-                    child: busy
-                        ? const SizedBox.square(
-                            dimension: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Sign in'),
-                  ),
-                ],
+                    const SizedBox(height: 10),
+                    if (editDevice)
+                      TextField(
+                        controller: device,
+                        decoration: InputDecoration(
+                          labelText: t('device_label'),
+                          prefixIcon: const Icon(Icons.smartphone_rounded),
+                        ),
+                        onSubmitted: (_) => login(),
+                      )
+                    else
+                      TextButton.icon(
+                        onPressed: () => setState(() => editDevice = true),
+                        icon: const Icon(Icons.smartphone_rounded, size: 17),
+                        label: Text(
+                          '${t('device_label')}  ·  ${device.text}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -311,19 +284,39 @@ class Home extends ConsumerWidget {
     final paths = ['/home', '/products', '/billing', '/stock', '/settings'];
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          {
-            '/home': tr(lang, 'app_name'),
-            '/products': tr(lang, 'nav_products'),
-            '/stock': tr(lang, 'nav_stock'),
-            '/settings': tr(lang, 'nav_settings'),
-          }[path]!,
-          style: TextStyle(fontWeight: FontWeight.bold),
+        titleSpacing: 16,
+        title: Row(
+          children: [
+            const StoreMark(size: 38),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Text(
+                {
+                  '/home': tr(lang, 'app_name'),
+                  '/products': tr(lang, 'nav_products'),
+                  '/stock': tr(lang, 'nav_stock'),
+                  '/settings': tr(lang, 'nav_settings'),
+                }[path]!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
         actions: [
           IconButton(
             tooltip: 'Account',
-            icon: const Icon(Icons.account_circle_outlined),
+            icon: CircleAvatar(
+              radius: 18,
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              child: Text(
+                user.name.trim().isEmpty ? 'K' : user.name.trim().characters.first.toUpperCase(),
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            ),
             onPressed: () async {
               final confirm = await showDialog<bool>(
                 context: context,
@@ -382,7 +375,12 @@ class Home extends ConsumerWidget {
             label: tr(lang, 'nav_products'),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.point_of_sale_outlined),
+            icon: Container(
+              width: 54,
+              height: 36,
+              decoration: BoxDecoration(color: ink, borderRadius: BorderRadius.circular(14)),
+              child: const Icon(Icons.receipt_long_rounded, color: brass, size: 22),
+            ),
             selectedIcon: const Icon(Icons.point_of_sale_rounded),
             label: tr(lang, 'nav_billing'),
           ),

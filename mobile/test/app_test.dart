@@ -1,3 +1,4 @@
+import 'brand_test.dart' show sampleInvoice;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,18 @@ class TestApi extends StoreApi {
   final String role;
   Json? saved;
   bool withProducts = false;
+  int invoiceReads = 0;
+  @override
+  Future<List<Json>> invoices({
+    String? customerId,
+    bool outstanding = false,
+    bool today = false,
+    String? q,
+  }) async {
+    invoiceReads++;
+    return [sampleInvoice];
+  }
+
   @override
   Future<Json?> pendingSale() async => null;
   @override
@@ -136,6 +149,28 @@ Future<TestApi> signIn(WidgetTester tester, String role) async {
 }
 
 void main() {
+  testWidgets('Opening a saved bill, returning and searching reloads the invoice list', (
+    tester,
+  ) async {
+    final api = await signIn(tester, 'BILLING');
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Invoices'));
+    await tester.pumpAndSettle();
+    expect(api.invoiceReads, 1);
+    await tester.tap(find.textContaining('#101').first);
+    await tester.pumpAndSettle();
+    expect(find.text('₹1,340.00'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(api.invoiceReads, 2);
+    await tester.enterText(find.byType(TextField).first, '101');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(api.invoiceReads, 3);
+  });
+
   testWidgets('billing staff can review and confirm a cash invoice on a narrow phone', (
     tester,
   ) async {

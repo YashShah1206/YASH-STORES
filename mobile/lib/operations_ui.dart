@@ -1,3 +1,4 @@
+import 'brand.dart';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -20,7 +21,9 @@ class SuppliersScreen extends ConsumerStatefulWidget {
 class _SuppliersState extends ConsumerState<SuppliersScreen> {
   late Future<List<Json>> data = ref.read(apiProvider).suppliers();
   String q = '';
-  void reload() => setState(() => data = ref.read(apiProvider).suppliers());
+  void reload() => setState(() {
+    data = ref.read(apiProvider).suppliers();
+  });
 
   Future<void> create() async {
     final supplier = await showDialog<Json>(
@@ -79,7 +82,8 @@ class _SuppliersState extends ConsumerState<SuppliersScreen> {
                   itemCount: filtered.length,
                   itemBuilder: (_, i) {
                     final s = filtered[i];
-                    return ListTile(
+                    return RecordTile(
+                      icon: Icons.local_shipping_rounded,
                       title: Text(s['name']),
                       subtitle: Text([s['code'], ?s['phone']].join(' · ')),
                       trailing: Text("Payable ${moneyTotal(s['outstandingPaise'])}"),
@@ -200,10 +204,7 @@ class _SupplierDialogState extends ConsumerState<_SupplierDialog> {
             TextFormField(
               initialValue: opening,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Opening payable (₹)',
-                prefixText: '₹ ',
-              ),
+              decoration: const InputDecoration(labelText: 'Opening payable (₹)', prefixText: '₹ '),
               onChanged: (v) => opening = v,
             ),
           if (error != null) Notice(error!),
@@ -230,7 +231,9 @@ class SupplierDetailScreen extends ConsumerStatefulWidget {
 class _SupplierDetailState extends ConsumerState<SupplierDetailScreen> {
   late Json supplier = widget.supplier;
   late Future<Json> ledger = ref.read(apiProvider).supplierLedger(supplier['id']);
-  void reload() => setState(() => ledger = ref.read(apiProvider).supplierLedger(supplier['id']));
+  void reload() => setState(() {
+    ledger = ref.read(apiProvider).supplierLedger(supplier['id']);
+  });
 
   Future<void> pay() async {
     final amountCtrl = TextEditingController();
@@ -396,7 +399,9 @@ class PurchasesScreen extends ConsumerStatefulWidget {
 
 class _PurchasesState extends ConsumerState<PurchasesScreen> {
   late Future<List<Json>> data = ref.read(apiProvider).purchases(supplierId: widget.supplierId);
-  void reload() => setState(() => data = ref.read(apiProvider).purchases(supplierId: widget.supplierId));
+  void reload() => setState(() {
+    data = ref.read(apiProvider).purchases(supplierId: widget.supplierId);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -430,7 +435,8 @@ class _PurchasesState extends ConsumerState<PurchasesScreen> {
             itemCount: state.data!.length,
             itemBuilder: (_, i) {
               final p = state.data![i];
-              return ListTile(
+              return RecordTile(
+                icon: Icons.shopping_bag_outlined,
                 title: Text("Purchase #${p['number']}  ·  ${p['supplier']['name']}"),
                 subtitle: Text(
                   "${p['supplierInvoice'] ?? 'No ref'}  ·  ${localDate(p['createdAt'])}",
@@ -439,7 +445,10 @@ class _PurchasesState extends ConsumerState<PurchasesScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text("₹${rupees(p['totalPaise'])}", style: const TextStyle(fontWeight: FontWeight.bold)),
+                    Text(
+                      "₹${rupees(p['totalPaise'])}",
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
                     Text(p['duePaise'] == 0 ? 'Paid' : "Due ₹${rupees(p['duePaise'])}"),
                   ],
                 ),
@@ -520,7 +529,10 @@ class _NewPurchaseState extends ConsumerState<NewPurchaseScreen> {
               TextField(
                 controller: priceCtrl,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Unit purchase price', prefixText: '₹ '),
+                decoration: const InputDecoration(
+                  labelText: 'Unit purchase price',
+                  prefixText: '₹ ',
+                ),
               ),
               if (tax != 'NORMAL') ...[
                 const SizedBox(height: 12),
@@ -620,6 +632,7 @@ class _NewPurchaseState extends ConsumerState<NewPurchaseScreen> {
               borderRadius: BorderRadius.circular(12),
               side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
             ),
+            leading: const TileIcon(Icons.local_shipping_outlined),
             title: Text(supplier?['name'] ?? 'Select supplier'),
             trailing: const Icon(Icons.chevron_right),
             onTap: pickSupplier,
@@ -765,7 +778,10 @@ class _PurchaseDetailState extends ConsumerState<PurchaseDetailScreen> {
               trailing: Text("₹${rupees(l['amountPaise'])}"),
             ),
           const Divider(height: 24),
-          Text("Total  ₹${rupees(purchase['totalPaise'])}", style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            "Total  ₹${rupees(purchase['totalPaise'])}",
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           Text("Due  ₹${rupees(purchase['duePaise'])}"),
           const SizedBox(height: 16),
           if (canEdit)
@@ -789,7 +805,9 @@ class ExpensesScreen extends ConsumerStatefulWidget {
 class _ExpensesState extends ConsumerState<ExpensesScreen> {
   String? category;
   late Future<List<Json>> data = ref.read(apiProvider).expenses(category: category);
-  void reload() => setState(() => data = ref.read(apiProvider).expenses(category: category));
+  void reload() => setState(() {
+    data = ref.read(apiProvider).expenses(category: category);
+  });
 
   Future<void> add() async {
     String cat = 'TRANSPORT';
@@ -935,9 +953,12 @@ class _ExpensesState extends ConsumerState<ExpensesScreen> {
                   itemCount: state.data!.length,
                   itemBuilder: (_, i) {
                     final ex = state.data![i];
-                    return ListTile(
+                    return RecordTile(
+                      icon: Icons.payments_outlined,
                       title: Text("${ex['category']}  ·  ₹${rupees(ex['amountPaise'])}"),
-                      subtitle: Text("${ex['description']}\n${ex['method']} · ${localDate(ex['expenseDate'])}"),
+                      subtitle: Text(
+                        "${ex['description']}\n${ex['method']} · ${localDate(ex['expenseDate'])}",
+                      ),
                     );
                   },
                 );

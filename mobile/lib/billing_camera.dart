@@ -1,3 +1,4 @@
+import 'brand.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,11 +11,7 @@ import 'product_detail.dart';
 import 'shared.dart';
 
 class BillingCameraScreen extends ConsumerStatefulWidget {
-  const BillingCameraScreen({
-    super.key,
-    required this.onAdd,
-    required this.allowOverride,
-  });
+  const BillingCameraScreen({super.key, required this.onAdd, required this.allowOverride});
 
   final String? Function(CartLine line) onAdd;
   final bool allowOverride;
@@ -122,8 +119,9 @@ class _BillingCameraScreenState extends ConsumerState<BillingCameraScreen> {
     final p = selected;
     if (p == null || qty < 1) return;
     final overrideText = overrideCtrl.text.trim();
-    final overrideVal =
-        widget.allowOverride && overrideText.isNotEmpty ? paise(overrideText) : null;
+    final overrideVal = widget.allowOverride && overrideText.isNotEmpty
+        ? paise(overrideText)
+        : null;
     if (widget.allowOverride && overrideText.isNotEmpty && overrideVal == null) {
       setState(() => error = 'Check the override price.');
       return;
@@ -158,6 +156,24 @@ class _BillingCameraScreenState extends ConsumerState<BillingCameraScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (lastAdded == null)
+            const StorePanel(
+              shop: false,
+              padding: EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Icon(Icons.center_focus_strong_rounded, size: 32, color: brass),
+                  SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      'Keep one pack in the frame. Check the match before adding it.',
+                      style: TextStyle(color: Colors.white, height: 1.4),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 14),
           if (lastAdded != null)
             Card(
               color: theme.colorScheme.primaryContainer,
@@ -168,10 +184,7 @@ class _BillingCameraScreenState extends ConsumerState<BillingCameraScreen> {
               ),
             ),
           if (busy)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: LinearProgressIndicator(),
-            ),
+            const Padding(padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator()),
           Row(
             children: [
               Expanded(
@@ -288,10 +301,14 @@ class _BillingCameraScreenState extends ConsumerState<BillingCameraScreen> {
                             children: [
                               Text(
                                 p.name,
-                                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                               Text([?p.brand, "Stock: ${p.stock} ${p.baseUnit}"].join(' · ')),
-                              Text("Selling ₹${rupees(p.selling)}  ·  Wholesale ₹${rupees(p.wholesale)}"),
+                              Text(
+                                "Selling ₹${rupees(p.selling)}  ·  Wholesale ₹${rupees(p.wholesale)}",
+                              ),
                             ],
                           ),
                         ),

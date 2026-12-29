@@ -1,3 +1,4 @@
+import 'brand.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -46,7 +47,6 @@ class ManagementScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: false,
         title: Text(team ? 'Team' : 'Categories'),
         actions: [
           IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: reload),
@@ -64,12 +64,13 @@ class ManagementScreen extends ConsumerWidget {
               loading: loading,
               error: error,
               data: (items) => ListView(
-                padding: const EdgeInsets.only(bottom: 96),
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
                 children: [
                   for (final m in items)
                     ListTile(
-                      leading: CircleAvatar(
-                        child: Icon(m.active ? Icons.person_outline : Icons.person_off_outlined),
+                      tileColor: Theme.of(context).colorScheme.surface,
+                      leading: TileIcon(
+                        m.active ? Icons.person_outline : Icons.person_off_outlined,
                       ),
                       title: Text(m.name),
                       subtitle: Text(
@@ -87,11 +88,12 @@ class ManagementScreen extends ConsumerWidget {
               data: (items) => items.isEmpty
                   ? const Center(child: Text('No categories yet'))
                   : ListView(
-                      padding: const EdgeInsets.only(bottom: 96),
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
                       children: [
                         for (final category in items)
                           ListTile(
-                            leading: Icon(
+                            tileColor: Theme.of(context).colorScheme.surface,
+                            leading: TileIcon(
                               category.parentId == null
                                   ? Icons.folder_outlined
                                   : Icons.subdirectory_arrow_right,

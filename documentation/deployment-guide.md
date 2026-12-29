@@ -1,6 +1,8 @@
 # Deployment status
 
-The project is local development software. No Railway services, paid accounts, cloud storage, public endpoints, signing keys or production APKs were created.
+The Kamlesh Stores 0.4.0 debug build for the iQOO uses the hosted HTTPS API from the previous installation. Local USB builds have a separate database. The backend source includes the store-name migration. The redesign did not deploy a new server or run any database changes against the hosted service.
+
+The launcher, in-app receipts, Android printing and phone shares use Kamlesh Stores. The separate server PDF endpoint reads the business settings row. Verify that row when deploying the backend. Keep the existing Android application ID, package paths and token issuer so that installation and existing sessions stay compatible.
 
 ## Before any live deployment
 

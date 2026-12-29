@@ -1,7 +1,7 @@
 name: yash_stores
-description: Yash Stores wholesale catalogue for Android
+description: Kamlesh Stores wholesale management for Android
 publish_to: none
-version: 0.3.0+3
+version: 0.4.2+6
 environment:
   sdk: '>=3.10.0 <4.0.0'
 
