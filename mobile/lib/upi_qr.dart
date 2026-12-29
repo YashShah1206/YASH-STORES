@@ -46,15 +46,16 @@ String buildUpiUri({
   required int amountPaise,
   String note = 'Bill Payment',
 }) {
-  final amount = rupees(amountPaise);
-  final qp = {
-    'pa': upiId.trim(),
-    'pn': payeeName.trim().isEmpty ? 'Yash Stores' : payeeName.trim(),
-    'am': amount,
-    'cu': 'INR',
-    'tn': note.trim(),
-  };
-  return Uri(scheme: 'upi', host: 'pay', queryParameters: qp).toString();
+  final pa = upiId.trim();
+  final pn = Uri.encodeComponent(
+    payeeName.trim().isEmpty ? 'Yash Stores' : payeeName.trim(),
+  );
+  final am = rupees(amountPaise);
+  final tn = Uri.encodeComponent(
+    note.trim().isEmpty ? 'Bill Payment' : note.trim(),
+  );
+  // Keep '@' literal in pa= and use %20 (not '+') for Google Lens & NPCI compatibility.
+  return 'upi://pay?pa=$pa&pn=$pn&am=$am&cu=INR&tn=$tn';
 }
 
 Future<void> showUpiSettingsDialog(BuildContext context, WidgetRef ref) async {
@@ -168,7 +169,9 @@ class UpiQrCard extends ConsumerWidget {
             QrImageView(
               data: uri,
               version: QrVersions.auto,
-              size: 190,
+              errorCorrectionLevel: QrErrorCorrectLevel.M,
+              padding: const EdgeInsets.all(10),
+              size: 200,
               backgroundColor: Colors.white,
             ),
             const SizedBox(height: 8),
