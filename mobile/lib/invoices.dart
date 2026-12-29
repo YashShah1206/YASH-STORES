@@ -56,9 +56,10 @@ class _CustomersState extends ConsumerState<CustomersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(langProvider);
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.pick ? 'Choose customer' : 'Customers'),
+        title: Text(widget.pick ? tr(lang, 'choose_customer') : tr(lang, 'customers')),
         actions: [IconButton(onPressed: reload, icon: const Icon(Icons.refresh))],
       ),
       floatingActionButton: ref.watch(apiProvider).user?.role == 'VIEWER'
@@ -66,7 +67,7 @@ class _CustomersState extends ConsumerState<CustomersScreen> {
           : FloatingActionButton.extended(
               onPressed: create,
               icon: const Icon(Icons.add),
-              label: const Text('Customer'),
+              label: Text(tr(lang, 'customer')),
             ),
       body: Column(
         children: [
@@ -74,9 +75,9 @@ class _CustomersState extends ConsumerState<CustomersScreen> {
             padding: const EdgeInsets.all(16),
             child: TextField(
               onChanged: (v) => setState(() => q = v.trim().toLowerCase()),
-              decoration: const InputDecoration(
-                hintText: 'Shop, code or phone',
-                prefixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                hintText: tr(lang, 'search_shop_phone'),
+                prefixIcon: const Icon(Icons.search),
               ),
             ),
           ),
@@ -91,7 +92,7 @@ class _CustomersState extends ConsumerState<CustomersScreen> {
                       (c) => [c['name'], c['code'], c['phone']].join(' ').toLowerCase().contains(q),
                     )
                     .toList();
-                if (filtered.isEmpty) return const Center(child: Text('No customers found'));
+                if (filtered.isEmpty) return Center(child: Text(tr(lang, 'no_customers')));
                 return ListView.builder(
                   padding: const EdgeInsets.only(bottom: 100),
                   itemCount: filtered.length,
@@ -100,7 +101,7 @@ class _CustomersState extends ConsumerState<CustomersScreen> {
                     return ListTile(
                       title: Text(c['name']),
                       subtitle: Text([c['code'], ?c['phone']].join(' · ')),
-                      trailing: Text("Due ${moneyTotal(c['outstandingPaise'])}"),
+                      trailing: Text("${tr(lang, 'due')} ${moneyTotal(c['outstandingPaise'])}"),
                       onTap: () async {
                         if (widget.pick) {
                           Navigator.pop(context, c);
@@ -285,6 +286,7 @@ class _CustomerDetailState extends ConsumerState<CustomerDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final canRecord = ref.watch(apiProvider).user?.role != 'VIEWER';
+    final lang = ref.watch(langProvider);
     return Scaffold(
       appBar: AppBar(
         title: Text(customer['name']),
@@ -302,7 +304,7 @@ class _CustomerDetailState extends ConsumerState<CustomerDetailScreen> {
             children: [
               Card(
                 child: ListTile(
-                  title: const Text('Outstanding balance'),
+                  title: Text(tr(lang, 'outstanding_balance')),
                   subtitle: Text([customer['code'], ?customer['ownerName'], ?customer['phone']].join(' · ')),
                   trailing: Text(moneyTotal(data['balancePaise']), style: Theme.of(context).textTheme.titleLarge),
                 ),
@@ -315,7 +317,7 @@ class _CustomerDetailState extends ConsumerState<CustomerDetailScreen> {
                       child: FilledButton.icon(
                         onPressed: collectPayment,
                         icon: const Icon(Icons.payments_outlined),
-                        label: const Text('Collect payment'),
+                        label: Text(tr(lang, 'collect_payment')),
                       ),
                     ),
                   if (canRecord) const SizedBox(width: 8),
@@ -326,13 +328,13 @@ class _CustomerDetailState extends ConsumerState<CustomerDetailScreen> {
                         if (mounted) reload();
                       },
                       icon: const Icon(Icons.receipt_long_outlined),
-                      label: const Text('Invoices'),
+                      label: Text(tr(lang, 'invoices')),
                     ),
                   ),
                 ],
               ),
               const Divider(height: 28),
-              Text('Ledger', style: Theme.of(context).textTheme.titleMedium),
+              Text(tr(lang, 'ledger'), style: Theme.of(context).textTheme.titleMedium),
               if (entries.isEmpty) const ListTile(title: Text('No ledger entries yet')),
               for (final e in entries)
                 ListTile(
@@ -393,87 +395,90 @@ class _InvoiceListState extends ConsumerState<_InvoiceList> {
       );
   void reload() => setState(() => data = load());
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(
-        widget.customer?['name'] ??
-            (widget.outstanding
-                ? 'Outstanding'
-                : widget.today
-                ? "Today's invoices"
-                : 'Invoices'),
+  Widget build(BuildContext context) {
+    final lang = ref.watch(langProvider);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.customer?['name'] ??
+              (widget.outstanding
+                  ? tr(lang, 'outstanding')
+                  : widget.today
+                  ? tr(lang, 'todays_invoices')
+                  : tr(lang, 'invoices')),
+        ),
+        actions: [IconButton(onPressed: reload, icon: const Icon(Icons.refresh))],
       ),
-      actions: [IconButton(onPressed: reload, icon: const Icon(Icons.refresh))],
-    ),
-    body: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: TextField(
-            onChanged: (v) {
-              q = v;
-              reload();
-            },
-            decoration: const InputDecoration(
-              hintText: 'Invoice # or customer',
-              prefixIcon: Icon(Icons.search),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: TextField(
+              onChanged: (v) {
+                q = v;
+                reload();
+              },
+              decoration: InputDecoration(
+                hintText: tr(lang, 'search_invoice_hint'),
+                prefixIcon: const Icon(Icons.search),
+              ),
             ),
           ),
-        ),
-        Expanded(
-          child: FutureBuilder<List<Json>>(
-            future: data,
-      builder: (ctx, snapshot) {
-        if (snapshot.hasError) return Retry(snapshot.error!, reload);
-        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-        if (snapshot.data!.isEmpty)
-          return Center(
-            child: Text(widget.outstanding ? 'No outstanding invoices' : 'No invoices yet'),
-          );
-        return ListView(
-          children: [
-            if (snapshot.data!.length == 100) const ListTile(title: Text('Latest 100 invoices')),
-            for (final invoice in snapshot.data!)
-              ListTile(
-                title: Text(
-                  "#${invoice['number']}  ·  ${invoice['details']['customer']?['name'] ?? 'Walk-in'}${invoice['status'] == 'CANCELLED' ? '  (CANCELLED)' : ''}",
-                ),
-                subtitle: Text(
-                  "${localDate(invoice['createdAt'])}\n${invoice['details']['cashier']}",
-                ),
-                trailing: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      "₹${rupees(invoice['totalPaise'])}",
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      invoice['status'] == 'CANCELLED'
-                          ? 'Cancelled'
-                          : invoice['duePaise'] == 0
-                          ? 'Paid'
-                          : "Due ₹${rupees(invoice['duePaise'])}",
-                    ),
-                  ],
-                ),
-                onTap: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => InvoiceScreen(invoice)),
+          Expanded(
+            child: FutureBuilder<List<Json>>(
+              future: data,
+              builder: (ctx, snapshot) {
+                if (snapshot.hasError) return Retry(snapshot.error!, reload);
+                if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+                if (snapshot.data!.isEmpty)
+                  return Center(
+                    child: Text(widget.outstanding ? tr(lang, 'no_outstanding') : tr(lang, 'no_invoices')),
                   );
-                  if (mounted) reload();
-                },
-              ),
-          ],
-        );
-      },
-    ),
-        ),
-      ],
-    ),
-  );
+                return ListView(
+                  children: [
+                    if (snapshot.data!.length == 100) const ListTile(title: Text('Latest 100 invoices')),
+                    for (final invoice in snapshot.data!)
+                      ListTile(
+                        title: Text(
+                          "#${invoice['number']}  ·  ${invoice['details']['customer']?['name'] ?? tr(lang, 'walk_in')}${invoice['status'] == 'CANCELLED' ? '  (${tr(lang, 'cancelled')})' : ''}",
+                        ),
+                        subtitle: Text(
+                          "${localDate(invoice['createdAt'])}\n${invoice['details']['cashier']}",
+                        ),
+                        trailing: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              "₹${rupees(invoice['totalPaise'])}",
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            Text(
+                              invoice['status'] == 'CANCELLED'
+                                  ? tr(lang, 'cancelled')
+                                  : invoice['duePaise'] == 0
+                                  ? tr(lang, 'paid')
+                                  : "${tr(lang, 'due')} ₹${rupees(invoice['duePaise'])}",
+                            ),
+                          ],
+                        ),
+                        onTap: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => InvoiceScreen(invoice)),
+                          );
+                          if (mounted) reload();
+                        },
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 String _padRight(String s, int width) =>
@@ -752,7 +757,7 @@ class InvoiceBody extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    line['name'].toString(),
+                    localizedProductName(line['name'].toString(), null, lang),
                     style: mono.copyWith(fontWeight: FontWeight.w700, fontSize: 12.5),
                   ),
                   Row(
@@ -1555,10 +1560,11 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(apiProvider).user;
+    final lang = ref.watch(langProvider);
     final cancelled = invoice['status'] == 'CANCELLED';
     return Scaffold(
       appBar: AppBar(
-        title: Text("Invoice #${invoice['number']}"),
+        title: Text("${tr(lang, 'bill_no')} #${invoice['number']}"),
         actions: [
           PopupMenuButton<String>(
             tooltip: 'Print or save PDF',
@@ -1617,15 +1623,15 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
             ),
           Text(
             cancelled
-                ? 'Cancelled'
+                ? tr(lang, 'cancelled')
                 : invoice['duePaise'] == 0
-                ? 'Paid in full'
-                : "Balance ₹${rupees(invoice['duePaise'])}",
+                ? tr(lang, 'paid_in_full')
+                : "${tr(lang, 'balance_due')} ₹${rupees(invoice['duePaise'])}",
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 16),
           if (!cancelled && invoice['duePaise'] > 0 && user?.role != 'VIEWER')
-            FilledButton(onPressed: collect, child: const Text('Collect payment')),
+            FilledButton(onPressed: collect, child: Text(tr(lang, 'collect_payment'))),
           if (!cancelled && user?.role != 'VIEWER') ...[
             const SizedBox(height: 8),
             OutlinedButton.icon(

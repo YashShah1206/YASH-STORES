@@ -276,6 +276,75 @@ const _dict = <String, Map<AppLang, String>>{
     AppLang.hi: 'कीमत, पैक और स्टॉक देखें',
     AppLang.gu: 'કિંમત, પેક અને સ્ટોક જુઓ',
   },
+  // Invoices / Udhaar / Customers
+  'outstanding': {AppLang.en: 'Outstanding', AppLang.hi: 'बाकी / उधार', AppLang.gu: 'બાકી / ઉધાર'},
+  'todays_invoices': {
+    AppLang.en: "Today's invoices",
+    AppLang.hi: 'आज के बिल',
+    AppLang.gu: 'આજના બિલ',
+  },
+  'search_invoice_hint': {
+    AppLang.en: 'Invoice # or customer',
+    AppLang.hi: 'बिल नं. या ग्राहक',
+    AppLang.gu: 'બિલ નં. અથવા ગ્રાહક',
+  },
+  'no_invoices': {AppLang.en: 'No invoices yet', AppLang.hi: 'कोई बिल नहीं', AppLang.gu: 'હજી કોઈ બિલ નથી'},
+  'no_outstanding': {
+    AppLang.en: 'No outstanding invoices',
+    AppLang.hi: 'कोई बाकी बिल नहीं',
+    AppLang.gu: 'કોઈ બાકી બિલ નથી',
+  },
+  'paid': {AppLang.en: 'Paid', AppLang.hi: 'चुकाया', AppLang.gu: 'ચૂકવેલ'},
+  'due': {AppLang.en: 'Due', AppLang.hi: 'बाकी', AppLang.gu: 'બાકી'},
+  'total_cust_outstanding': {
+    AppLang.en: 'Total Customer Outstanding',
+    AppLang.hi: 'कुल ग्राहक उधार',
+    AppLang.gu: 'કુલ ગ્રાહક ઉધાર',
+  },
+  'overdue': {AppLang.en: 'Overdue', AppLang.hi: 'अतिदेय', AppLang.gu: 'મુદત વીતેલ'},
+  'unpaid': {AppLang.en: 'Unpaid', AppLang.hi: 'अदत्त', AppLang.gu: 'બાકી'},
+  'partial': {AppLang.en: 'Partial', AppLang.hi: 'आंशिक', AppLang.gu: 'આંશિક'},
+  'ageing_breakdown': {
+    AppLang.en: 'Ageing breakdown',
+    AppLang.hi: 'बाकी अवधि विवरण',
+    AppLang.gu: 'બાકી મુદત વિગત',
+  },
+  'search_cust_due': {
+    AppLang.en: 'Search customer with due balance',
+    AppLang.hi: 'बाकी वाले ग्राहक खोजें',
+    AppLang.gu: 'બાકી વાળા ગ્રાહક શોધો',
+  },
+  'no_outstanding_bal': {
+    AppLang.en: 'No outstanding balances found',
+    AppLang.hi: 'कोई बाकी राशि नहीं मिली',
+    AppLang.gu: 'કોઈ બાકી રકમ મળી નથી',
+  },
+  'choose_customer': {
+    AppLang.en: 'Choose customer',
+    AppLang.hi: 'ग्राहक चुनें',
+    AppLang.gu: 'ગ્રાહક પસંદ કરો',
+  },
+  'collect_payment': {
+    AppLang.en: 'Collect payment',
+    AppLang.hi: 'भुगतान लें',
+    AppLang.gu: 'રકમ વસૂલો',
+  },
+  'ledger': {AppLang.en: 'Ledger', AppLang.hi: 'खाता बही', AppLang.gu: 'ખાતાવહી'},
+  'outstanding_balance': {
+    AppLang.en: 'Outstanding balance',
+    AppLang.hi: 'कुल बाकी राशि',
+    AppLang.gu: 'કુલ બાકી રકમ',
+  },
+  'search_shop_phone': {
+    AppLang.en: 'Shop, code or phone',
+    AppLang.hi: 'दुकान, कोड या फोन',
+    AppLang.gu: 'દુકાન, કોડ અથવા ફોન',
+  },
+  'no_customers': {
+    AppLang.en: 'No customers found',
+    AppLang.hi: 'कोई ग्राहक नहीं मिला',
+    AppLang.gu: 'કોઈ ગ્રાહક મળ્યો નથી',
+  },
 };
 
 String tr(AppLang lang, String key) => _dict[key]?[lang] ?? _dict[key]?[AppLang.en] ?? key;
@@ -283,13 +352,53 @@ String tr(AppLang lang, String key) => _dict[key]?[lang] ?? _dict[key]?[AppLang.
 final _guRegex = RegExp(r'[\u0A80-\u0AFF]');
 final _hiRegex = RegExp(r'[\u0900-\u097F]');
 
-/// Returns a Gujarati/Hindi product alias if available for the chosen language.
+const _commonWordsGu = <String, String>{
+  'zeenat': 'ઝીનત', 'zinat': 'ઝીનત', 'masala': 'મસાલા', 'rice': 'ચોખા', 'oil': 'તેલ',
+  'sugar': 'ખાંડ', 'salt': 'મીઠું', 'tea': 'ચા', 'coffee': 'કોફી', 'milk': 'દૂધ',
+  'soap': 'સાબુ', 'biscuit': 'બિસ્કિટ', 'pan': 'પાન', 'paan': 'પાન', 'nagarvel': 'નાગરવેલ',
+  'ghee': 'ઘી', 'atta': 'લોટ', 'flour': 'લોટ', 'dal': 'દાળ', 'daal': 'દાળ',
+  'chana': 'ચણા', 'moong': 'મગ', 'toor': 'તુવેર', 'jeera': 'જીરું', 'haldi': 'હળદર',
+  'mirch': 'મરચું', 'dhaniya': 'ધાણા', 'hing': 'હિંગ', 'suji': 'સોજી', 'poha': 'પૌંઆ',
+  'maida': 'મેંદો', 'besan': 'ચણાનો લોટ', 'water': 'પાણી', 'juice': 'જ્યૂસ', 'cold': 'ઠંડું',
+  'drink': 'ડ્રિંક', 'shampoo': 'શેમ્પૂ', 'paste': 'પેસ્ટ', 'brush': 'બ્રશ', 'powder': 'પાવડર',
+  'pack': 'પેક', 'packet': 'પેકેટ', 'packets': 'પેકેટ', 'piece': 'નંગ', 'pieces': 'નંગ',
+  'box': 'બોક્સ', 'carton': 'કાર્ટન', 'bag': 'બેગ', 'bottle': 'બોટલ', 'tin': 'ડબ્બો',
+  'kg': 'કિલો', 'gm': 'ગ્રામ', 'ltr': 'લિટર', 'bundle': 'બંડલ', 'sample': 'સેમ્પલ',
+  'premium': 'પ્રીમિયમ', 'fresh': 'તાજું', 'super': 'સુપર', 'gold': 'ગોલ્ડ', 'special': 'સ્પેશિયલ',
+  'parle': 'પાર્લે', 'maggi': 'મેગી', 'detergent': 'ડિટર્જન્ટ', 'surf': 'સર્ફ',
+  'namkeen': 'નમકીન', 'chips': 'ચિપ્સ', 'chocolate': 'ચોકલેટ', 'supari': 'સોપારી',
+  'gutka': 'ગુટકા', 'tobacco': 'તમાકુ', 'mouth': 'માઉથ', 'freshener': 'ફ્રેશનર',
+};
+
+const _commonWordsHi = <String, String>{
+  'zeenat': 'ज़ीनात', 'zinat': 'ज़ीनात', 'masala': 'मसाला', 'rice': 'चावल', 'oil': 'तेल',
+  'sugar': 'चीनी', 'salt': 'नमक', 'tea': 'चाय', 'coffee': 'कॉफी', 'milk': 'दूध',
+  'soap': 'साबुन', 'biscuit': 'बिस्किट', 'pan': 'पान', 'paan': 'पान', 'nagarvel': 'नागरवेल',
+  'ghee': 'घी', 'atta': 'आटा', 'flour': 'आटा', 'dal': 'दाल', 'daal': 'दाल',
+  'jeera': 'जीरा', 'haldi': 'हल्दी', 'mirch': 'मिर्च', 'dhaniya': 'धनिया', 'hing': 'हींग',
+  'pack': 'पैक', 'packet': 'पैकेट', 'packets': 'पैकेट', 'piece': 'पीस', 'pieces': 'पीस',
+  'box': 'बॉक्स', 'carton': 'कार्टन', 'bag': 'बैग', 'bottle': 'बोतल', 'tin': 'टिन',
+  'kg': 'किलो', 'gm': 'ग्राम', 'ltr': 'लीटर', 'sample': 'सैंपल', 'premium': 'प्रीमियम',
+};
+
+/// Returns a Gujarati/Hindi product alias if saved, otherwise translates common
+/// wholesale words automatically when the selected language is Gujarati or Hindi.
 String localizedProductName(String defaultName, List<dynamic>? aliases, AppLang lang) {
-  if (aliases == null || aliases.isEmpty || lang == AppLang.en) return defaultName;
+  if (lang == AppLang.en) return defaultName;
   final re = lang == AppLang.gu ? _guRegex : _hiRegex;
-  for (final a in aliases) {
-    final label = a is Map ? a['label']?.toString() : a?.toString();
-    if (label != null && re.hasMatch(label)) return label;
+  if (aliases != null && aliases.isNotEmpty) {
+    for (final a in aliases) {
+      final label = a is Map ? a['label']?.toString() : a?.toString();
+      if (label != null && re.hasMatch(label)) return label;
+    }
   }
-  return defaultName;
+  final dict = lang == AppLang.gu ? _commonWordsGu : _commonWordsHi;
+  final words = defaultName.split(RegExp(r'(\s+)'));
+  final buf = StringBuffer();
+  for (final w in words) {
+    final lower = w.toLowerCase();
+    buf.write(dict[lower] ?? w);
+    if (w.trim().isNotEmpty) buf.write(' ');
+  }
+  return buf.toString().trim();
 }

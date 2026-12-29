@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'domain.dart';
 import 'invoices.dart';
+import 'l10n.dart';
 import 'shared.dart';
 
 class UdhaarDashboardScreen extends ConsumerStatefulWidget {
@@ -19,9 +20,10 @@ class _UdhaarDashboardState extends ConsumerState<UdhaarDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final lang = ref.watch(langProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Udhaar / Outstanding'),
+        title: Text(tr(lang, 'udhaar')),
         actions: [IconButton(onPressed: reload, icon: const Icon(Icons.refresh))],
       ),
       body: FutureBuilder<Json>(
@@ -44,7 +46,7 @@ class _UdhaarDashboardState extends ConsumerState<UdhaarDashboardScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Total Customer Outstanding', style: theme.textTheme.labelLarge),
+                      Text(tr(lang, 'total_cust_outstanding'), style: theme.textTheme.labelLarge),
                       const SizedBox(height: 4),
                       Text(
                         moneyTotal(d['totalOutstandingPaise']),
@@ -52,14 +54,14 @@ class _UdhaarDashboardState extends ConsumerState<UdhaarDashboardScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        "Overdue: ₹${rupees(d['totalOverduePaise'])}  ·  Unpaid: ${d['unpaidInvoicesCount']}  ·  Partial: ${d['partialInvoicesCount']}",
+                        "${tr(lang, 'overdue')}: ₹${rupees(d['totalOverduePaise'])}  ·  ${tr(lang, 'unpaid')}: ${d['unpaidInvoicesCount']}  ·  ${tr(lang, 'partial')}: ${d['partialInvoicesCount']}",
                       ),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 12),
-              Text('Ageing breakdown', style: theme.textTheme.titleMedium),
+              Text(tr(lang, 'ageing_breakdown'), style: theme.textTheme.titleMedium),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
@@ -77,13 +79,13 @@ class _UdhaarDashboardState extends ConsumerState<UdhaarDashboardScreen> {
               const SizedBox(height: 16),
               TextField(
                 onChanged: (v) => setState(() => q = v.trim().toLowerCase()),
-                decoration: const InputDecoration(
-                  hintText: 'Search customer with due balance',
-                  prefixIcon: Icon(Icons.search),
+                decoration: InputDecoration(
+                  hintText: tr(lang, 'search_cust_due'),
+                  prefixIcon: const Icon(Icons.search),
                 ),
               ),
               const SizedBox(height: 8),
-              if (customers.isEmpty) const ListTile(title: Text('No outstanding balances found')),
+              if (customers.isEmpty) ListTile(title: Text(tr(lang, 'no_outstanding_bal'))),
               for (final c in customers)
                 Card(
                   child: ListTile(
