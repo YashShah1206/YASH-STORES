@@ -39,25 +39,89 @@ class StoreApp extends ConsumerWidget {
   const StoreApp({super.key});
 
   ThemeData theme(Brightness brightness) {
-    final colors = ColorScheme.fromSeed(seedColor: const Color(0xff00695c), brightness: brightness);
+    final isDark = brightness == Brightness.dark;
+    const emerald = Color(0xFF0B4F3A);
+    const gold = Color(0xFFC99A2E);
+    final colors = ColorScheme.fromSeed(
+      seedColor: emerald,
+      brightness: brightness,
+      primary: isDark ? const Color(0xFF4FB28F) : emerald,
+      secondary: isDark ? const Color(0xFFE0B85A) : gold,
+    );
+    final bg = isDark ? const Color(0xFF0E1512) : const Color(0xFFF3F6F4);
+    final cardBg = isDark ? const Color(0xFF17221E) : Colors.white;
+    final outline = isDark ? const Color(0xFF283A33) : const Color(0xFFDDE5E1);
     return ThemeData(
       useMaterial3: true,
       colorScheme: colors,
-      scaffoldBackgroundColor: colors.surfaceContainerLowest,
-      appBarTheme: AppBarThemeData(backgroundColor: colors.surfaceContainerLowest),
-      inputDecorationTheme: const InputDecorationThemeData(border: OutlineInputBorder()),
+      scaffoldBackgroundColor: bg,
+      appBarTheme: AppBarThemeData(
+        backgroundColor: isDark ? const Color(0xFF131D19) : Colors.white,
+        foregroundColor: isDark ? Colors.white : const Color(0xFF0E2920),
+        elevation: 0,
+        scrolledUnderElevation: 1,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        color: cardBg,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: outline),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: cardBg,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: outline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: outline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: colors.primary, width: 1.6),
+        ),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 52),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
         ),
       ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 48),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          side: BorderSide(color: outline, width: 1.2),
+          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: isDark ? const Color(0xFF131D19) : Colors.white,
+        indicatorColor: isDark ? emerald.withValues(alpha: 0.45) : const Color(0xFFDCEEE7),
+        elevation: 2,
+        height: 68,
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontSize: 11.5,
+            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+      ),
+      dividerTheme: DividerThemeData(color: outline, thickness: 1),
     );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
-    title: 'Yash Stores',
+    title: 'Kamlesh Stores',
     debugShowCheckedModeBanner: false,
     theme: theme(Brightness.light),
     darkTheme: theme(Brightness.dark),
@@ -133,23 +197,47 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 children: [
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: CircleAvatar(
-                      radius: 32,
-                      backgroundColor: theme.colorScheme.primary,
-                      child: Icon(
+                    child: Container(
+                      width: 68,
+                      height: 68,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF0B4F3A), Color(0xFF147254)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFFC99A2E), width: 1.8),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF0B4F3A).withValues(alpha: 0.25),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
                         Icons.storefront_rounded,
-                        color: theme.colorScheme.onPrimary,
-                        size: 34,
+                        color: Color(0xFFF6E3AD),
+                        size: 36,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 22),
                   Text(
-                    'Yash Stores',
-                    style: theme.textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.bold),
+                    'Kamlesh Stores',
+                    style: theme.textTheme.headlineLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                    ),
                   ),
                   const SizedBox(height: 6),
-                  const Text('Sign in to your shared shop catalogue.'),
+                  Text(
+                    'Wholesale & Retail Business Suite',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                   const SizedBox(height: 32),
                   TextField(
                     controller: username,
@@ -283,18 +371,29 @@ class Home extends ConsumerWidget {
           }
         },
         destinations: [
-          NavigationDestination(icon: const Icon(Icons.home_outlined), label: tr(lang, 'nav_home')),
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home_rounded),
+            label: tr(lang, 'nav_home'),
+          ),
           NavigationDestination(
             icon: const Icon(Icons.inventory_2_outlined),
+            selectedIcon: const Icon(Icons.inventory_2_rounded),
             label: tr(lang, 'nav_products'),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.point_of_sale_rounded),
+            icon: const Icon(Icons.point_of_sale_outlined),
+            selectedIcon: const Icon(Icons.point_of_sale_rounded),
             label: tr(lang, 'nav_billing'),
           ),
-          NavigationDestination(icon: const Icon(Icons.shelves), label: tr(lang, 'nav_stock')),
           NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(Icons.warehouse_outlined),
+            selectedIcon: const Icon(Icons.warehouse_rounded),
+            label: tr(lang, 'nav_stock'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.tune_outlined),
+            selectedIcon: const Icon(Icons.tune_rounded),
             label: tr(lang, 'nav_settings'),
           ),
         ],

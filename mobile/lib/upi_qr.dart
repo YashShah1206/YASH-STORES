@@ -6,7 +6,7 @@ import 'domain.dart';
 import 'l10n.dart';
 
 class UpiSettings {
-  const UpiSettings({this.upiId = '', this.payeeName = 'Yash Stores'});
+  const UpiSettings({this.upiId = '', this.payeeName = 'Kamlesh Stores'});
   final String upiId;
   final String payeeName;
   bool get isConfigured => upiId.contains('@') && upiId.trim().length >= 5;
@@ -25,13 +25,13 @@ class UpiNotifier extends Notifier<UpiSettings> {
 
   Future<void> _load() async {
     final id = await _storage.read(key: _idKey) ?? '';
-    final name = await _storage.read(key: _nameKey) ?? 'Yash Stores';
-    state = UpiSettings(upiId: id.trim(), payeeName: name.trim().isEmpty ? 'Yash Stores' : name.trim());
+    final name = await _storage.read(key: _nameKey) ?? 'Kamlesh Stores';
+    state = UpiSettings(upiId: id.trim(), payeeName: name.trim().isEmpty ? 'Kamlesh Stores' : name.trim());
   }
 
   Future<void> save(String upiId, String payeeName) async {
     final cleanId = upiId.trim();
-    final cleanName = payeeName.trim().isEmpty ? 'Yash Stores' : payeeName.trim();
+    final cleanName = payeeName.trim().isEmpty ? 'Kamlesh Stores' : payeeName.trim();
     state = UpiSettings(upiId: cleanId, payeeName: cleanName);
     await _storage.write(key: _idKey, value: cleanId);
     await _storage.write(key: _nameKey, value: cleanName);
@@ -48,7 +48,7 @@ String buildUpiUri({
 }) {
   final pa = upiId.trim();
   final pn = Uri.encodeComponent(
-    payeeName.trim().isEmpty ? 'Yash Stores' : payeeName.trim(),
+    payeeName.trim().isEmpty ? 'Kamlesh Stores' : payeeName.trim(),
   );
   final am = rupees(amountPaise);
   final tn = Uri.encodeComponent(
@@ -84,7 +84,7 @@ Future<void> showUpiSettingsDialog(BuildContext context, WidgetRef ref) async {
             controller: nameCtrl,
             decoration: InputDecoration(
               labelText: tr(lang, 'payee_name'),
-              hintText: 'Yash Stores',
+              hintText: 'Kamlesh Stores',
             ),
           ),
         ],
@@ -101,7 +101,7 @@ Future<void> showUpiSettingsDialog(BuildContext context, WidgetRef ref) async {
 }
 
 class UpiQrCard extends ConsumerWidget {
-  const UpiQrCard({required this.amountPaise, this.note = 'Yash Stores Bill', super.key});
+  const UpiQrCard({required this.amountPaise, this.note = 'Kamlesh Stores Bill', super.key});
   final int amountPaise;
   final String note;
 

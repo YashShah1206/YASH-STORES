@@ -50,7 +50,7 @@ final langProvider = NotifierProvider<LangNotifier, AppLang>(LangNotifier.new);
 
 const _dict = <String, Map<AppLang, String>>{
   // App navigation & common
-  'app_name': {AppLang.en: 'Yash Stores', AppLang.hi: 'यश स्टोर्स', AppLang.gu: 'યશ સ્ટોર્સ'},
+  'app_name': {AppLang.en: 'Kamlesh Stores', AppLang.hi: 'कमलेश स्टोर्स', AppLang.gu: 'કમલેશ સ્ટોર્સ'},
   'nav_home': {AppLang.en: 'Home', AppLang.hi: 'होम', AppLang.gu: 'હોમ'},
   'nav_products': {AppLang.en: 'Products', AppLang.hi: 'प्रोडक्ट्स', AppLang.gu: 'પ્રોડક્ટ્સ'},
   'nav_billing': {AppLang.en: 'Billing', AppLang.hi: 'बिलिंग', AppLang.gu: 'બિલિંગ'},

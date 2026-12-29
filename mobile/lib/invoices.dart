@@ -580,7 +580,7 @@ String invoiceText(Json invoice) {
       ? 'PARTIALLY PAID'
       : 'UNPAID / CREDIT';
   return [
-    _center('YASH STORES', w),
+    _center('KAMLESH STORES', w),
     _center(d['tax'] == 'NORMAL' ? 'CASH MEMO / BILL' : 'TAX INVOICE (GST)', w),
     if (d['sellerGstin'] != null) _center("GSTIN: ${d['sellerGstin']}", w),
     if (d['sellerAddress'] != null) _center(d['sellerAddress'].toString(), w),
@@ -653,9 +653,9 @@ String premiumBillMessage(Json invoice, AppLang lang) {
       : tr(lang, 'unpaid_credit');
 
   final header = switch (lang) {
-    AppLang.gu => '🙏 *નમસ્તે $custName,*\n*યશ સ્ટોર્સ* માંથી ખરીદી કરવા બદલ આભાર! ✨',
-    AppLang.hi => '🙏 *नमस्ते $custName,*\n*यश स्टोर्स* से खरीदारी करने के लिए धन्यवाद! ✨',
-    AppLang.en => '🙏 *Namaste $custName,*\nThank you for shopping with *YASH STORES*! ✨',
+    AppLang.gu => '🙏 *નમસ્તે $custName,*\n*કમલેશ સ્ટોર્સ* માંથી ખરીદી કરવા બદલ આભાર! ✨',
+    AppLang.hi => '🙏 *नमस्ते $custName,*\n*कमलेश स्टोर्स* से खरीदारी करने के लिए धन्यवाद! ✨',
+    AppLang.en => '🙏 *Namaste $custName,*\nThank you for shopping with *KAMLESH STORES*! ✨',
   };
   final itemsBlock = itemLines
       .asMap()
@@ -671,15 +671,15 @@ String premiumBillMessage(Json invoice, AppLang lang) {
     AppLang.gu =>
       '🖼️ આપનું રંગીન *A4 બિલ* આ મેસેજ સાથે મોકલેલ છે.\n'
       'કોઈ પણ પૂછપરછ અથવા નવા ઓર્ડર માટે અમને મેસેજ કરો. ફરી પધારજો! 🙏\n'
-      '— *ટીમ યશ સ્ટોર્સ*',
+      '— *ટીમ કમલેશ સ્ટોર્સ*',
     AppLang.hi =>
       '🖼️ आपका रंगीन *A4 बिल* इस मैसेज के साथ भेजा गया है।\n'
       'किसी भी सहायता या नए ऑर्डर के लिए संपर्क करें। फिर पधारें! 🙏\n'
-      '— *टीम यश स्टोर्स*',
+      '— *टीम कमलेश स्टोर्स*',
     AppLang.en =>
       '🖼️ Your colorful *A4 Bill* is attached with this message.\n'
       'For any assistance or repeat orders, feel free to reply here. Visit again! 🙏\n'
-      '— *Team Yash Stores*',
+      '— *Team Kamlesh Stores*',
   };
 
   return [
@@ -1117,35 +1117,37 @@ String invoiceHtml(Json invoice) {
   @page { size: A4; margin: 10mm; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #1a1a1a; background: #fff; }
-  .sheet { border: 2px solid #1b5e20; }
-  .header { display: table; width: 100%; border-bottom: 2px solid #1b5e20; background: #f1f8e9; }
-  .header > div { display: table-cell; vertical-align: middle; padding: 10px 12px; }
-  .brand-box { width: 28%; border-right: 1px solid #999; }
-  .brand-logo { font-size: 22px; font-weight: 900; color: #1b5e20; letter-spacing: 0.5px; }
-  .brand-sub { font-size: 9px; color: #1b5e20; font-weight: bold; letter-spacing: 1.2px; }
-  .center-box { width: 44%; text-align: center; }
-  .store-title { font-size: 15px; font-weight: bold; margin-bottom: 3px; }
-  .right-box { width: 28%; text-align: right; border-left: 1px solid #999; }
-  .inv-badge { font-size: 13px; font-weight: bold; color: #1b5e20; letter-spacing: 0.8px; }
-  .inv-no { font-size: 14px; font-weight: bold; margin-top: 2px; }
-  .meta { display: table; width: 100%; background: #f2f4f2; border-bottom: 1.5px solid #222; }
-  .meta > div { display: table-cell; width: 50%; padding: 8px 12px; vertical-align: top; }
-  .meta > div:first-child { border-right: 1px solid #999; }
-  .kv { margin: 2px 0; }
-  .kv b { display: inline-block; min-width: 110px; }
+  .sheet { border: 2px solid #0b4f3a; border-radius: 6px; overflow: hidden; }
+  .header { display: table; width: 100%; border-bottom: 3px solid #c99a2e; background: #0b4f3a; color: #ffffff; }
+  .header > div { display: table-cell; vertical-align: middle; padding: 12px 14px; }
+  .brand-box { width: 30%; border-right: 1px solid rgba(255,255,255,0.22); }
+  .brand-logo { font-size: 20px; font-weight: 900; color: #ffffff; letter-spacing: 0.6px; }
+  .brand-sub { font-size: 8.5px; color: #f1d994; font-weight: bold; letter-spacing: 1.4px; margin-top: 2px; }
+  .center-box { width: 42%; text-align: center; }
+  .store-title { font-size: 15px; font-weight: bold; margin-bottom: 3px; color: #ffffff; }
+  .center-box .muted { color: #dceee7; }
+  .right-box { width: 28%; text-align: right; border-left: 1px solid rgba(255,255,255,0.22); }
+  .right-box .muted { color: #dceee7; }
+  .inv-badge { font-size: 12px; font-weight: bold; color: #f1d994; letter-spacing: 1px; }
+  .inv-no { font-size: 15px; font-weight: bold; margin-top: 2px; color: #ffffff; }
+  .meta { display: table; width: 100%; background: #f3f7f5; border-bottom: 1.5px solid #0b4f3a; }
+  .meta > div { display: table-cell; width: 50%; padding: 9px 12px; vertical-align: top; }
+  .meta > div:first-child { border-right: 1px solid #c9d8d2; }
+  .kv { margin: 2.5px 0; color: #162a23; }
+  .kv b { display: inline-block; min-width: 110px; color: #0b4f3a; }
   table.grid { width: 100%; border-collapse: collapse; }
-  table.grid th, table.grid td { border: 1px solid #777; padding: 6px 8px; vertical-align: top; }
-  table.grid thead th { background: #e8ece8; font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px; color: #111; }
+  table.grid th, table.grid td { border: 1px solid #cbd8d3; padding: 7px 8px; vertical-align: top; }
+  table.grid thead th { background: #e3efe9; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.4px; color: #0b4f3a; border-bottom: 1.5px solid #0b4f3a; }
   .c { text-align: center; }
   .r { text-align: right; }
-  .muted { color: #555; font-size: 9.5px; }
-  .summary-wrap { display: table; width: 100%; border-bottom: 1px solid #777; }
+  .muted { color: #52665f; font-size: 9.5px; }
+  .summary-wrap { display: table; width: 100%; border-bottom: 1px solid #cbd8d3; }
   .summary-left { display: table-cell; width: 58%; padding: 10px 12px; vertical-align: top; }
-  .summary-right { display: table-cell; width: 42%; border-left: 1px solid #777; vertical-align: top; }
-  .sum-row { display: table; width: 100%; padding: 5px 10px; border-bottom: 1px solid #ddd; }
+  .summary-right { display: table-cell; width: 42%; border-left: 1px solid #cbd8d3; vertical-align: top; }
+  .sum-row { display: table; width: 100%; padding: 5px 10px; border-bottom: 1px solid #e6eeeb; }
   .sum-row span { display: table-cell; }
   .sum-row span:last-child { text-align: right; }
-  .payable { display: table; width: 100%; background: #e8f5e9; padding: 8px 10px; border-top: 1.5px solid #1b5e20; font-size: 13px; font-weight: bold; color: #1b5e20; }
+  .payable { display: table; width: 100%; background: #0b4f3a; padding: 9px 11px; border-top: 2px solid #c99a2e; font-size: 13px; font-weight: bold; color: #ffffff; }
   .payable span { display: table-cell; }
   .payable span:last-child { text-align: right; }
   .boxes { display: table; width: 100%; padding: 10px 12px; }
@@ -1170,11 +1172,11 @@ String invoiceHtml(Json invoice) {
 <div class="sheet">
   <div class="header">
     <div class="brand-box">
-      <div class="brand-logo">YASH STORES</div>
+      <div class="brand-logo">KAMLESH STORES</div>
       <div class="brand-sub">WHOLESALE &amp; RETAIL</div>
     </div>
     <div class="center-box">
-      <div class="store-title">Yash Stores</div>
+      <div class="store-title">Kamlesh Stores</div>
       <div class="muted">${_escHtml(d['sellerAddress'] ?? 'Wholesale Business')}</div>
       ${d['sellerGstin'] != null ? '<div class="muted"><strong>GSTIN:</strong> ${_escHtml(d['sellerGstin'])}</div>' : ''}
     </div>
@@ -1252,13 +1254,13 @@ String invoiceHtml(Json invoice) {
   </div>
 
   <div class="footer">
-    <div><strong>YASH STORES</strong>${d['sellerGstin'] != null ? ' &nbsp;|&nbsp; GSTIN: ${_escHtml(d['sellerGstin'])}' : ''}</div>
+    <div><strong>KAMLESH STORES</strong>${d['sellerGstin'] != null ? ' &nbsp;|&nbsp; GSTIN: ${_escHtml(d['sellerGstin'])}' : ''}</div>
     <div>Invoice #${_escHtml(invoice['number'])}</div>
   </div>
   <div class="terms">
     Goods once sold will be exchanged as per shop policy. Subject to local jurisdiction. This is a computer generated invoice.
   </div>
-  <div class="thanks">THANK YOU FOR SHOPPING WITH YASH STORES!</div>
+  <div class="thanks">THANK YOU FOR SHOPPING WITH KAMLESH STORES!</div>
 </div>
 </body>
 </html>
@@ -1308,7 +1310,7 @@ String thermalInvoiceHtml(Json invoice) {
   * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; background: #fff; }
   .slip { border: 1.5px solid #1b5e20; padding: 8px; max-width: 78mm; margin: 0 auto; }
-  .top { background: #1b5e20; color: #fff; text-align: center; padding: 8px 6px; border-radius: 4px; }
+  .top { background: #0b4f3a; color: #fff; text-align: center; padding: 9px 6px; border-radius: 4px; border-bottom: 2.5px solid #c99a2e; }
   .top h1 { margin: 0; font-size: 17px; letter-spacing: 1px; }
   .top div { font-size: 9.5px; margin-top: 2px; }
   .meta { padding: 6px 2px; border-bottom: 1.5px dashed #555; font-size: 10px; line-height: 1.45; }
@@ -1329,7 +1331,7 @@ String thermalInvoiceHtml(Json invoice) {
 <body>
 <div class="slip">
   <div class="top">
-    <h1>YASH STORES</h1>
+    <h1>KAMLESH STORES</h1>
     <div>${isGst ? 'TAX INVOICE (GST)' : 'CASH MEMO / SHOP BILL'} · ${_escHtml(d['mode'])}</div>
     ${d['sellerGstin'] != null ? '<div>GSTIN: ${_escHtml(d['sellerGstin'])}</div>' : ''}
   </div>
@@ -1422,9 +1424,9 @@ String receiptHtml(Json invoice, {AppLang lang = AppLang.en}) {
   html, body { margin: 0; padding: 0; background: #ffffff; font-family: Arial, Helvetica, sans-serif; color: #111827; }
   .wrap { width: 100%; padding: 14px; background: #ffffff; }
   .card { width: 100%; border: 1.5px solid #e5e7eb; border-radius: 12px; overflow: hidden; background: #ffffff; }
-  .brand { background: #0f5132; color: #ffffff; padding: 18px 16px 14px; text-align: center; }
-  .brand h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: 2px; }
-  .brand .tag { margin-top: 4px; font-size: 10px; letter-spacing: 1.6px; opacity: 0.9; font-weight: 600; }
+  .brand { background: #0b4f3a; color: #ffffff; padding: 18px 16px 14px; text-align: center; border-bottom: 3px solid #c99a2e; }
+  .brand h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: 1.8px; }
+  .brand .tag { margin-top: 4px; font-size: 10px; letter-spacing: 1.6px; color: #f1d994; font-weight: 700; }
   .brand .addr { margin-top: 4px; font-size: 10px; opacity: 0.85; }
   .body { padding: 14px 16px 16px; }
   .meta-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
@@ -1617,7 +1619,7 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
         'html': invoiceHtml(target),
         'text': premiumBillMessage(target, billLang),
         'phone': phone,
-        'fileName': 'Yash_Stores_Bill_${target['number']}.png',
+        'fileName': 'Kamlesh_Stores_Bill_${target['number']}.png',
       });
     } catch (_) {
       if (mounted) {
@@ -1642,7 +1644,7 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
         'html': invoiceHtml(target),
         'text': premiumBillMessage(target, billLang),
         'phone': phone,
-        'fileName': 'Yash_Stores_Bill_${target['number']}.pdf',
+        'fileName': 'Kamlesh_Stores_Bill_${target['number']}.pdf',
       });
     } catch (_) {
       if (mounted) {

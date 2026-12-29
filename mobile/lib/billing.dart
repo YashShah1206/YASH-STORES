@@ -701,7 +701,7 @@ class _ReviewState extends ConsumerState<ReviewScreen> {
             const SizedBox(height: 12),
             UpiQrCard(
               amountPaise: paid,
-              note: 'Yash Stores Bill',
+              note: 'Kamlesh Stores Bill',
             ),
           ],
           const SizedBox(height: 14),

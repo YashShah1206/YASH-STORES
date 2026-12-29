@@ -37,8 +37,8 @@ class MainActivity : FlutterActivity() {
                             val html = args?.get("html") as? String ?: ""
                             val text = args?.get("text") as? String
                             val phone = args?.get("phone") as? String
-                            val fileName = (args?.get("fileName") as? String)?.ifBlank { "Yash_Stores_Bill.png" }
-                                ?: "Yash_Stores_Bill.png"
+                            val fileName = (args?.get("fileName") as? String)?.ifBlank { "Kamlesh_Stores_Bill.png" }
+                                ?: "Kamlesh_Stores_Bill.png"
                             if (html.isBlank()) {
                                 result.error("EMPTY", "Invoice HTML required", null)
                                 return@setMethodCallHandler
@@ -52,8 +52,8 @@ class MainActivity : FlutterActivity() {
                             val html = args?.get("html") as? String ?: ""
                             val text = args?.get("text") as? String
                             val phone = args?.get("phone") as? String
-                            val fileName = (args?.get("fileName") as? String)?.ifBlank { "Yash_Stores_Invoice.pdf" }
-                                ?: "Yash_Stores_Invoice.pdf"
+                            val fileName = (args?.get("fileName") as? String)?.ifBlank { "Kamlesh_Stores_Invoice.pdf" }
+                                ?: "Kamlesh_Stores_Invoice.pdf"
                             if (html.isBlank()) {
                                 result.error("EMPTY", "Invoice HTML required", null)
                                 return@setMethodCallHandler
@@ -145,7 +145,7 @@ class MainActivity : FlutterActivity() {
         result: MethodChannel.Result,
         captionText: String? = null,
         phone: String? = null,
-        fileName: String = "Yash_Stores_Invoice.pdf",
+        fileName: String = "Kamlesh_Stores_Invoice.pdf",
         preferWhatsApp: Boolean = false
     ) {
         printView?.destroy()
@@ -244,7 +244,7 @@ class MainActivity : FlutterActivity() {
         result: MethodChannel.Result,
         captionText: String? = null,
         phone: String? = null,
-        fileName: String = "Yash_Stores_Invoice.png",
+        fileName: String = "Kamlesh_Stores_Invoice.png",
         preferWhatsApp: Boolean = false
     ) {
         printView?.destroy()
@@ -358,7 +358,7 @@ class MainActivity : FlutterActivity() {
                 started = true
                 try {
                     val manager = getSystemService(PRINT_SERVICE) as PrintManager
-                    val name = "Yash Stores invoice"
+                    val name = "Kamlesh Stores invoice"
                     val media = if (isThermalRoll) {
                         PrintAttributes.MediaSize("THERMAL_80MM", "80mm Thermal Roll", 3150, 7874)
                     } else {
