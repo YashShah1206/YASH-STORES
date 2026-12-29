@@ -634,12 +634,13 @@ class _ReviewState extends State<ReviewScreen> {
           const Divider(height: 32),
           DropdownButtonFormField<String>(
             initialValue: choice,
+            isExpanded: true,
             decoration: const InputDecoration(labelText: 'Payment method'),
             items: const [
-              DropdownMenuItem(value: 'CASH', child: Text('Cash (Full payment)')),
-              DropdownMenuItem(value: 'UPI', child: Text('UPI (Full payment)')),
-              DropdownMenuItem(value: 'BANK', child: Text('Bank transfer (Full payment)')),
-              DropdownMenuItem(value: 'CUSTOM', child: Text('Custom / Partial payment (Udhaar)')),
+              DropdownMenuItem(value: 'CASH', child: Text('Cash (Full)')),
+              DropdownMenuItem(value: 'UPI', child: Text('UPI (Full)')),
+              DropdownMenuItem(value: 'BANK', child: Text('Bank transfer (Full)')),
+              DropdownMenuItem(value: 'CUSTOM', child: Text('Custom / Partial (Udhaar)')),
               DropdownMenuItem(value: 'CREDIT', child: Text('Credit (Full Udhaar)')),
             ],
             onChanged: (m) => setState(() => choice = m!),
