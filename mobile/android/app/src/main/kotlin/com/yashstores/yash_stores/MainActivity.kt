@@ -1,13 +1,22 @@
 package com.yashstores.yash_stores
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
 import android.print.PrintManager
 import android.text.TextUtils
+import android.view.View
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : FlutterActivity() {
     private var printView: WebView? = null
@@ -31,6 +40,8 @@ class MainActivity : FlutterActivity() {
                             startActivity(Intent.createChooser(send, "Share invoice"))
                             result.success(null)
                         }
+                        "shareImage" -> shareHtmlAsImage(invoice, 960, result)
+                        "shareThermalImage" -> shareHtmlAsImage(invoice, 620, result)
                         "print" -> printInvoice(invoice, false, result)
                         "printHtml" -> printInvoice(invoice, true, result)
                         else -> result.notImplemented()
@@ -39,6 +50,65 @@ class MainActivity : FlutterActivity() {
                     result.error("ANDROID", "Cannot open the requested action", null)
                 }
             }
+    }
+
+    private fun shareHtmlAsImage(html: String, widthPx: Int, result: MethodChannel.Result) {
+        printView?.destroy()
+        val page = WebView(this)
+        printView = page
+        page.setBackgroundColor(Color.WHITE)
+        page.settings.apply {
+            javaScriptEnabled = false
+            allowFileAccess = false
+            allowContentAccess = false
+            blockNetworkLoads = true
+            useWideViewPort = false
+            loadWithOverviewMode = false
+        }
+        page.layout(0, 0, widthPx, 1000)
+        page.webViewClient = object : WebViewClient() {
+            private var started = false
+            override fun onPageFinished(view: WebView, url: String) {
+                if (started) return
+                started = true
+                Handler(Looper.getMainLooper()).postDelayed({
+                    try {
+                        val widthSpec = View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY)
+                        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                        view.measure(widthSpec, heightSpec)
+                        val heightPx = view.measuredHeight.coerceAtLeast(300)
+                        view.layout(0, 0, widthPx, heightPx)
+                        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+                        val canvas = Canvas(bitmap)
+                        canvas.drawColor(Color.WHITE)
+                        view.draw(canvas)
+
+                        val dir = File(cacheDir, "invoices").apply { mkdirs() }
+                        val outFile = File(dir, "yash_stores_invoice.png")
+                        FileOutputStream(outFile).use { stream ->
+                            bitmap.compress(Bitmap.CompressFormat.PNG, 95, stream)
+                        }
+                        bitmap.recycle()
+
+                        val uri = FileProvider.getUriForFile(
+                            this@MainActivity,
+                            "${packageName}.fileprovider",
+                            outFile
+                        )
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "image/png"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(Intent.createChooser(send, "Share invoice image"))
+                        result.success(null)
+                    } catch (e: Exception) {
+                        result.error("SHARE", "Could not generate invoice image", null)
+                    }
+                }, 250)
+            }
+        }
+        page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
     }
 
     private fun printInvoice(invoice: String, isHtml: Boolean, result: MethodChannel.Result) {

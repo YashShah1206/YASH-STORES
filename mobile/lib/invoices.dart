@@ -962,11 +962,11 @@ String invoiceHtml(Json invoice) {
 <head>
 <meta charset="UTF-8"/>
 <style>
-  @page { size: A4; margin: 12mm; }
-  * { box-sizing: border-box; }
+  @page { size: A4; margin: 10mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #1a1a1a; background: #fff; }
-  .sheet { border: 1.5px solid #222; }
-  .header { display: table; width: 100%; border-bottom: 1.5px solid #222; }
+  .sheet { border: 2px solid #1b5e20; }
+  .header { display: table; width: 100%; border-bottom: 2px solid #1b5e20; background: #f1f8e9; }
   .header > div { display: table-cell; vertical-align: middle; padding: 10px 12px; }
   .brand-box { width: 28%; border-right: 1px solid #999; }
   .brand-logo { font-size: 22px; font-weight: 900; color: #1b5e20; letter-spacing: 0.5px; }
@@ -1113,6 +1113,107 @@ String invoiceHtml(Json invoice) {
 ''';
 }
 
+String thermalInvoiceHtml(Json invoice) {
+  final d = invoice['details'] as Json;
+  final customer = d['customer'] as Json?;
+  final itemLines = rows(d['lines']);
+  final payments = rows(invoice['payments']);
+  final totalQty = itemLines.fold<int>(0, (s, l) => s + ((l['quantity'] as num?)?.toInt() ?? 0));
+  final totalPaise = (invoice['totalPaise'] as int?) ?? 0;
+  final duePaise = (invoice['duePaise'] as int?) ?? 0;
+  final paidPaise = totalPaise - duePaise;
+  final discountPaise = (d['discountPaise'] as int?) ?? 0;
+  final isGst = d['tax'] != 'NORMAL';
+  final isCancelled = invoice['status'] == 'CANCELLED';
+  final payStatus = isCancelled
+      ? 'CANCELLED'
+      : duePaise == 0
+      ? 'PAID IN FULL'
+      : paidPaise > 0
+      ? 'PARTIALLY PAID'
+      : 'UNPAID / CREDIT';
+  final itemRows = itemLines
+      .asMap()
+      .entries
+      .map((e) {
+        final l = e.value;
+        return '''
+        <tr>
+          <td class="item">${e.key + 1}. <strong>${_escHtml(l['name'])}</strong><br/><span class="muted">${_escHtml(l['unit'])}${l['hsn'] != null ? ' · HSN ${_escHtml(l['hsn'])}' : ''}</span></td>
+          <td class="r">${_escHtml(l['quantity'])}</td>
+          <td class="r">${rupees(l['pricePaise'])}</td>
+          <td class="r"><strong>${rupees(l['amountPaise'])}</strong></td>
+        </tr>''';
+      })
+      .join();
+  return '''
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"/>
+<style>
+  @page { size: 80mm auto; margin: 3mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; background: #fff; }
+  .slip { border: 1.5px solid #1b5e20; padding: 8px; max-width: 78mm; margin: 0 auto; }
+  .top { background: #1b5e20; color: #fff; text-align: center; padding: 8px 6px; border-radius: 4px; }
+  .top h1 { margin: 0; font-size: 17px; letter-spacing: 1px; }
+  .top div { font-size: 9.5px; margin-top: 2px; }
+  .meta { padding: 6px 2px; border-bottom: 1.5px dashed #555; font-size: 10px; line-height: 1.45; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  th { background: #e8f5e9; border-top: 1px solid #1b5e20; border-bottom: 1px solid #1b5e20; padding: 4px 3px; font-size: 9.5px; text-align: left; }
+  td { border-bottom: 1px dotted #aaa; padding: 4px 3px; vertical-align: top; font-size: 10px; }
+  .r { text-align: right; white-space: nowrap; }
+  .muted { color: #555; font-size: 8.5px; }
+  .row { display: table; width: 100%; padding: 2px 2px; font-size: 10.5px; }
+  .row span { display: table-cell; }
+  .row span:last-child { text-align: right; }
+  .net { background: #e8f5e9; border-top: 1.5px solid #1b5e20; border-bottom: 1.5px solid #1b5e20; padding: 6px 4px; margin: 6px 0; font-weight: bold; font-size: 13px; color: #1b5e20; }
+  .badge { text-align: center; font-weight: bold; padding: 4px; border-radius: 4px; margin-top: 6px; font-size: 10.5px; border: 1.5px dashed ${isCancelled || duePaise > 0 ? '#b71c1c' : '#1b5e20'}; color: ${isCancelled || duePaise > 0 ? '#b71c1c' : '#1b5e20'}; background: ${isCancelled || duePaise > 0 ? '#ffebee' : '#f1f8e9'}; }
+  .save { text-align: center; font-weight: bold; color: #1b5e20; background: #e8f5e9; padding: 4px; margin-top: 6px; font-size: 10px; border-radius: 4px; }
+  .foot { text-align: center; font-size: 9.5px; margin-top: 8px; padding-top: 6px; border-top: 1px dashed #666; }
+</style>
+</head>
+<body>
+<div class="slip">
+  <div class="top">
+    <h1>YASH STORES</h1>
+    <div>${isGst ? 'TAX INVOICE (GST)' : 'CASH MEMO / SHOP BILL'} · ${_escHtml(d['mode'])}</div>
+    ${d['sellerGstin'] != null ? '<div>GSTIN: ${_escHtml(d['sellerGstin'])}</div>' : ''}
+  </div>
+  <div class="meta">
+    <div><strong>Bill No:</strong> #${_escHtml(invoice['number'])} &nbsp;|&nbsp; <strong>Date:</strong> ${_escHtml(localDate(invoice['createdAt']))}</div>
+    <div><strong>Cashier:</strong> ${_escHtml(d['cashier'])}</div>
+    <div><strong>Customer:</strong> ${_escHtml(customer?['name'] ?? 'Walk-in customer')}${customer?['phone'] != null ? ' (${_escHtml(customer!['phone'])})' : ''}</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>ITEM</th>
+        <th class="r">QTY</th>
+        <th class="r">RATE</th>
+        <th class="r">AMT</th>
+      </tr>
+    </thead>
+    <tbody>$itemRows</tbody>
+  </table>
+  <div class="row" style="margin-top:4px;font-size:9.5px;color:#444"><span>Items: ${itemLines.length}</span><span>Total Qty: $totalQty</span></div>
+  <div class="row"><span>Subtotal</span><span>Rs. ${rupees(d['subtotalPaise'])}</span></div>
+  ${discountPaise > 0 ? '<div class="row" style="color:#1b5e20"><span>Discount</span><span>-Rs. ${rupees(discountPaise)}</span></div>' : ''}
+  ${isGst ? '<div class="row"><span>Tax (GST)</span><span>Rs. ${rupees(d['taxPaise'] ?? 0)}</span></div>' : ''}
+  <div class="row net"><span>NET PAYABLE</span><span>Rs. ${rupees(totalPaise)}</span></div>
+  ${payments.map((p) => '<div class="row" style="font-size:9.5px"><span>Paid (${_escHtml(p['method'])})</span><span>Rs. ${rupees(p['amountPaise'])}</span></div>').join()}
+  <div class="row"><span><strong>Total Paid</strong></span><span><strong>Rs. ${rupees(paidPaise)}</strong></span></div>
+  <div class="row"><span><strong>Balance / Udhaar</strong></span><span><strong>Rs. ${rupees(duePaise)}</strong></span></div>
+  <div class="badge">STATUS: $payStatus</div>
+  ${discountPaise > 0 ? '<div class="save">*** YOU SAVED Rs. ${rupees(discountPaise)} ***</div>' : ''}
+  <div class="foot"><strong>THANK YOU! VISIT AGAIN!</strong><br/>Have a great day!</div>
+</div>
+</body>
+</html>
+''';
+}
+
 class InvoiceScreen extends ConsumerStatefulWidget {
   const InvoiceScreen(this.invoice, {super.key});
   final Json invoice;
@@ -1125,10 +1226,19 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
   Future<void> send(String action) async {
     try {
       const channel = MethodChannel('yash_stores/invoices');
-      if (action == 'print') {
-        await channel.invokeMethod('printHtml', invoiceHtml(invoice));
-      } else {
-        await channel.invokeMethod(action, invoiceText(invoice));
+      switch (action) {
+        case 'printA4':
+          await channel.invokeMethod('printHtml', invoiceHtml(invoice));
+        case 'printThermal':
+          await channel.invokeMethod('printHtml', thermalInvoiceHtml(invoice));
+        case 'shareA4Image':
+          await channel.invokeMethod('shareImage', invoiceHtml(invoice));
+        case 'shareThermalImage':
+          await channel.invokeMethod('shareThermalImage', thermalInvoiceHtml(invoice));
+        case 'shareText':
+          await channel.invokeMethod('share', invoiceText(invoice));
+        default:
+          await channel.invokeMethod('printHtml', invoiceHtml(invoice));
       }
     } catch (_) {
       if (mounted)
@@ -1237,15 +1347,24 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
       appBar: AppBar(
         title: Text("Invoice #${invoice['number']}"),
         actions: [
-          IconButton(
+          PopupMenuButton<String>(
             tooltip: 'Print or save PDF',
             icon: const Icon(Icons.print_outlined),
-            onPressed: () => send('print'),
+            onSelected: send,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'printA4', child: Text('Print A4 Colorful Bill (PDF)')),
+              PopupMenuItem(value: 'printThermal', child: Text('Print Shop Slip (80mm PDF)')),
+            ],
           ),
-          IconButton(
-            tooltip: 'Share',
+          PopupMenuButton<String>(
+            tooltip: 'Share invoice',
             icon: const Icon(Icons.share_outlined),
-            onPressed: () => send('share'),
+            onSelected: send,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'shareA4Image', child: Text('Share A4 Bill Image (WhatsApp)')),
+              PopupMenuItem(value: 'shareThermalImage', child: Text('Share Shop Slip Image')),
+              PopupMenuItem(value: 'shareText', child: Text('Share as Text')),
+            ],
           ),
         ],
       ),
