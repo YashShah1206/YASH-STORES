@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import 'api.dart';
 import 'catalog.dart';
 import 'domain.dart';
+import 'l10n.dart';
 import 'product_detail.dart';
 import 'invoices.dart';
 import 'billing_camera.dart';
@@ -240,6 +241,7 @@ class _BillingState extends ConsumerState<BillingScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final lang = ref.watch(langProvider);
     final canSell = ref.watch(apiProvider).user?.role != 'VIEWER';
     final ready = !busy && pending == null && !blocked && canSell;
     return PopScope(
@@ -249,12 +251,12 @@ class _BillingState extends ConsumerState<BillingScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Billing'),
+          title: Text(tr(lang, 'nav_billing')),
           leading: BackButton(onPressed: leave),
           actions: [
             if (cart.isEmpty)
               IconButton(
-                tooltip: 'Previous invoices',
+                tooltip: tr(lang, 'invoices'),
                 icon: const Icon(Icons.receipt_long_outlined),
                 onPressed: () => openInvoices(context),
               ),
@@ -267,7 +269,7 @@ class _BillingState extends ConsumerState<BillingScreen> {
                   child: FilledButton.icon(
                     onPressed: review,
                     icon: const Icon(Icons.receipt_long),
-                    label: Text('Review bill  ·  ${cart.length} lines'),
+                    label: Text("${tr(lang, 'review_bill')}  ·  ${cart.length} ${tr(lang, 'lines')}"),
                   ),
                 ),
               )
@@ -290,9 +292,9 @@ class _BillingState extends ConsumerState<BillingScreen> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const CircleAvatar(child: Icon(Icons.storefront_outlined)),
-                title: Text(customer?['name'] ?? 'Walk-in customer'),
+                title: Text(customer?['name'] ?? tr(lang, 'walk_in')),
                 subtitle: Text(
-                  customer == null ? 'Tap to select a retailer' : 'Code  ·  ${customer!['code']}',
+                  customer == null ? tr(lang, 'walk_in_hint') : 'Code  ·  ${customer!['code']}',
                 ),
                 trailing: customer == null
                     ? const Icon(Icons.chevron_right)
@@ -311,9 +313,9 @@ class _BillingState extends ConsumerState<BillingScreen> {
                       },
               ),
               SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'WHOLESALE', label: Text('Wholesale')),
-                  ButtonSegment(value: 'SELLING', label: Text('Selling')),
+                segments: [
+                  ButtonSegment(value: 'WHOLESALE', label: Text(tr(lang, 'wholesale'))),
+                  ButtonSegment(value: 'SELLING', label: Text(tr(lang, 'selling'))),
                 ],
                 selected: {mode},
                 onSelectionChanged: ready ? (v) => setState(() => mode = v.first) : null,
@@ -325,7 +327,7 @@ class _BillingState extends ConsumerState<BillingScreen> {
                     child: FilledButton.icon(
                       onPressed: ready ? add : null,
                       icon: const Icon(Icons.add),
-                      label: const Text('Add product'),
+                      label: Text(tr(lang, 'add_product')),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -349,12 +351,12 @@ class _BillingState extends ConsumerState<BillingScreen> {
                 Icon(Icons.shopping_bag_outlined, size: 52, color: theme.colorScheme.primary),
                 const SizedBox(height: 12),
                 Text(
-                  'Start a new bill',
+                  tr(lang, 'start_new_bill'),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleLarge,
                 ),
-                const Text(
-                  'Find products by name, alias, category, SKU or barcode.',
+                Text(
+                  tr(lang, 'start_bill_hint'),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
@@ -369,7 +371,7 @@ class _BillingState extends ConsumerState<BillingScreen> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: ProductIcon(line.product, size: 42),
-                          title: Text(line.product.name),
+                          title: Text(localizedProductName(line.product.name, line.product.aliases, lang)),
                           subtitle: Text(
                             "${line.unit}  ·  ${line.overridePaise != null ? '₹${rupees(line.overridePaise!)}' : 'Auto price'}",
                           ),
@@ -593,14 +595,14 @@ class _LineDialogState extends State<_LineDialog> {
   }
 }
 
-class ReviewScreen extends StatefulWidget {
+class ReviewScreen extends ConsumerStatefulWidget {
   const ReviewScreen(this.summary, {super.key});
   final Json summary;
   @override
-  State<ReviewScreen> createState() => _ReviewState();
+  ConsumerState<ReviewScreen> createState() => _ReviewState();
 }
 
-class _ReviewState extends State<ReviewScreen> {
+class _ReviewState extends ConsumerState<ReviewScreen> {
   String choice = 'CASH'; // CASH, UPI, BANK, CREDIT, CUSTOM
   String receivedMethod = 'CASH'; // used when choice == 'CUSTOM'
   String received = '';
@@ -608,6 +610,7 @@ class _ReviewState extends State<ReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(langProvider);
     final data = widget.summary;
     final total = data['totalPaise'] as int;
     final customer = selectedCustomer ?? data['customer'] as Json?;
@@ -626,24 +629,24 @@ class _ReviewState extends State<ReviewScreen> {
         (paid > 0 || isCredit) &&
         ((!isCustom && !isCredit) || hasCustomer || paid == total);
     return Scaffold(
-      appBar: AppBar(title: const Text('Review bill')),
+      appBar: AppBar(title: Text(tr(lang, 'review_bill'))),
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          InvoiceBody({...data, if (customer != null) 'customer': customer}),
+          InvoiceBody({...data, if (customer != null) 'customer': customer}, lang: lang),
           const Divider(height: 32),
           Card(
             elevation: 0,
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 12),
               leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-              title: Text(customer?['name'] ?? 'Walk-in customer'),
+              title: Text(customer?['name'] ?? tr(lang, 'walk_in')),
               subtitle: Text(
                 customer != null
                     ? [customer['code'], ?customer['phone']].join(' · ')
                     : (isCustom || isCredit)
-                    ? 'Required for Udhaar / partial payment'
-                    : 'Optional — tap to add customer name on bill',
+                    ? tr(lang, 'required_udhaar_hint')
+                    : tr(lang, 'optional_customer_hint'),
               ),
               trailing: customer != null && !isCustom && !isCredit && selectedCustomer != null
                   ? IconButton(
@@ -665,13 +668,13 @@ class _ReviewState extends State<ReviewScreen> {
           DropdownButtonFormField<String>(
             initialValue: choice,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Payment method'),
-            items: const [
-              DropdownMenuItem(value: 'CASH', child: Text('Cash (Full)')),
-              DropdownMenuItem(value: 'UPI', child: Text('UPI (Full)')),
-              DropdownMenuItem(value: 'BANK', child: Text('Bank transfer (Full)')),
-              DropdownMenuItem(value: 'CUSTOM', child: Text('Custom / Partial (Udhaar)')),
-              DropdownMenuItem(value: 'CREDIT', child: Text('Credit (Full Udhaar)')),
+            decoration: InputDecoration(labelText: tr(lang, 'payment_method')),
+            items: [
+              DropdownMenuItem(value: 'CASH', child: Text(tr(lang, 'pay_cash_full'))),
+              DropdownMenuItem(value: 'UPI', child: Text(tr(lang, 'pay_upi_full'))),
+              DropdownMenuItem(value: 'BANK', child: Text(tr(lang, 'pay_bank_full'))),
+              DropdownMenuItem(value: 'CUSTOM', child: Text(tr(lang, 'pay_custom'))),
+              DropdownMenuItem(value: 'CREDIT', child: Text(tr(lang, 'pay_credit'))),
             ],
             onChanged: (m) => setState(() => choice = m!),
           ),
@@ -680,10 +683,10 @@ class _ReviewState extends State<ReviewScreen> {
             TextFormField(
               initialValue: received,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Amount received now (₹)',
+              decoration: InputDecoration(
+                labelText: tr(lang, 'amount_received_now'),
                 prefixText: '₹ ',
-                hintText: 'e.g. 10000 on 20000 bill',
+                hintText: 'e.g. 10000',
               ),
               onChanged: (v) => setState(() => received = v),
             ),
@@ -705,7 +708,7 @@ class _ReviewState extends State<ReviewScreen> {
                 ),
               ),
               child: Text(
-                'Paid now: ₹${rupees(paid)}  ·  Remaining Udhaar: ₹${rupees(total - paid)}',
+                "${tr(lang, 'paid_now')}: ₹${rupees(paid)}  ·  ${tr(lang, 'remaining_udhaar')}: ₹${rupees(total - paid)}",
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   color: total - paid > 0 ? Colors.red.shade900 : Colors.green.shade900,
@@ -715,7 +718,7 @@ class _ReviewState extends State<ReviewScreen> {
           else
             const Notice('Enter a valid amount received (0 to total).'),
           if ((isCustom || isCredit) && !hasCustomer && (paid ?? 0) < total)
-            const Notice('Select a customer above to save remaining Udhaar.'),
+            Notice(tr(lang, 'required_udhaar_hint')),
           const SizedBox(height: 14),
           FilledButton(
             onPressed: valid
@@ -725,7 +728,7 @@ class _ReviewState extends State<ReviewScreen> {
                       if (selectedCustomer != null) 'customerId': selectedCustomer!['id'],
                     })
                 : null,
-            child: Text('Save invoice  ·  ₹${rupees(total)}'),
+            child: Text("${tr(lang, 'save_invoice')}  ·  ₹${rupees(total)}"),
           ),
           const SizedBox(height: 12),
           const Text('Saving the invoice deducts stock and records the payment & Udhaar.'),

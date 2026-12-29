@@ -172,6 +172,110 @@ const _dict = <String, Map<AppLang, String>>{
     AppLang.hi: 'बिल भाषा',
     AppLang.gu: 'બિલની ભાષા',
   },
+  // Billing screen
+  'walk_in_hint': {
+    AppLang.en: 'Tap to select a retailer',
+    AppLang.hi: 'ग्राहक चुनने के लिए टैप करें',
+    AppLang.gu: 'ગ્રાહક પસંદ કરવા ટેપ કરો',
+  },
+  'wholesale': {AppLang.en: 'Wholesale', AppLang.hi: 'होलसेल', AppLang.gu: 'હોલસેલ'},
+  'selling': {AppLang.en: 'Selling', AppLang.hi: 'रिटेल', AppLang.gu: 'રિટેલ'},
+  'start_new_bill': {
+    AppLang.en: 'Start a new bill',
+    AppLang.hi: 'नया बिल शुरू करें',
+    AppLang.gu: 'નવું બિલ શરૂ કરો',
+  },
+  'start_bill_hint': {
+    AppLang.en: 'Find products by name, alias, category, SKU or barcode.',
+    AppLang.hi: 'नाम, अन्य नाम, कैटेगरी, SKU या बारकोड से प्रोडक्ट खोजें।',
+    AppLang.gu: 'નામ, અન્ય નામ, કેટેગરી, SKU અથવા બારકોડથી પ્રોડક્ટ શોધો.',
+  },
+  'review_bill': {AppLang.en: 'Review bill', AppLang.hi: 'बिल देखें', AppLang.gu: 'બિલ જુઓ'},
+  'payment_method': {
+    AppLang.en: 'Payment method',
+    AppLang.hi: 'भुगतान का तरीका',
+    AppLang.gu: 'ચૂકવણીની રીત',
+  },
+  'pay_cash_full': {AppLang.en: 'Cash (Full)', AppLang.hi: 'नकद (पूर्ण)', AppLang.gu: 'રોકડ (પૂર્ણ)'},
+  'pay_upi_full': {AppLang.en: 'UPI (Full)', AppLang.hi: 'UPI (पूर्ण)', AppLang.gu: 'UPI (પૂર્ણ)'},
+  'pay_bank_full': {
+    AppLang.en: 'Bank transfer (Full)',
+    AppLang.hi: 'बैंक ट्रांसफर (पूर्ण)',
+    AppLang.gu: 'બેંક ટ્રાન્સફર (પૂર્ણ)',
+  },
+  'pay_custom': {
+    AppLang.en: 'Custom / Partial (Udhaar)',
+    AppLang.hi: 'आंशिक भुगतान (उधार)',
+    AppLang.gu: 'આંશિક ચૂકવણી (ઉધાર)',
+  },
+  'pay_credit': {
+    AppLang.en: 'Credit (Full Udhaar)',
+    AppLang.hi: 'पूरा उधार',
+    AppLang.gu: 'સંપૂર્ણ ઉધાર',
+  },
+  'amount_received_now': {
+    AppLang.en: 'Amount received now (₹)',
+    AppLang.hi: 'अभी मिली राशि (₹)',
+    AppLang.gu: 'અત્યારે મળેલ રકમ (₹)',
+  },
+  'paid_now': {AppLang.en: 'Paid now', AppLang.hi: 'अभी भुगतान', AppLang.gu: 'અત્યારે ચૂકવેલ'},
+  'remaining_udhaar': {
+    AppLang.en: 'Remaining Udhaar',
+    AppLang.hi: 'बाकी उधार',
+    AppLang.gu: 'બાકી ઉધાર',
+  },
+  'save_invoice': {AppLang.en: 'Save invoice', AppLang.hi: 'बिल सेव करें', AppLang.gu: 'બિલ સેવ કરો'},
+  'optional_customer_hint': {
+    AppLang.en: 'Optional — tap to add customer name on bill',
+    AppLang.hi: 'वैकल्पिक — बिल पर ग्राहक का नाम जोड़ने के लिए टैप करें',
+    AppLang.gu: 'વૈકલ્પિક — બિલ પર ગ્રાહકનું નામ ઉમેરવા ટેપ કરો',
+  },
+  'required_udhaar_hint': {
+    AppLang.en: 'Required for Udhaar / partial payment',
+    AppLang.hi: 'उधार / आंशिक भुगतान के लिए आवश्यक',
+    AppLang.gu: 'ઉધાર / આંશિક ચૂકવણી માટે જરૂરી',
+  },
+  'lines': {AppLang.en: 'lines', AppLang.hi: 'आइटम', AppLang.gu: 'આઇટમ'},
+  'unit': {AppLang.en: 'Unit', AppLang.hi: 'इकाई', AppLang.gu: 'એકમ'},
+  'quantity': {AppLang.en: 'Quantity', AppLang.hi: 'मात्रा', AppLang.gu: 'જથ્થો'},
+  'per_unit': {AppLang.en: 'Per unit', AppLang.hi: 'प्रति इकाई', AppLang.gu: 'પ્રતિ એકમ'},
+  'total_price': {AppLang.en: 'Total price', AppLang.hi: 'कुल कीमत', AppLang.gu: 'કુલ કિંમત'},
+  'cancel': {AppLang.en: 'Cancel', AppLang.hi: 'रद्द करें', AppLang.gu: 'રદ કરો'},
+  'add': {AppLang.en: 'Add', AppLang.hi: 'जोड़ें', AppLang.gu: 'ઉમેરો'},
+  'update': {AppLang.en: 'Update', AppLang.hi: 'अपडेट', AppLang.gu: 'અપડેટ'},
+  'search_hint': {
+    AppLang.en: 'Name, alias, SKU or barcode',
+    AppLang.hi: 'नाम, अन्य नाम, SKU या बारकोड',
+    AppLang.gu: 'નામ, અન્ય નામ, SKU અથવા બારકોડ',
+  },
+  'all_categories': {
+    AppLang.en: 'All categories',
+    AppLang.hi: 'सभी कैटेगरी',
+    AppLang.gu: 'બધી કેટેગરી',
+  },
+  'all': {AppLang.en: 'All', AppLang.hi: 'सभी', AppLang.gu: 'બધું'},
+  'in_stock': {AppLang.en: 'In stock', AppLang.hi: 'स्टॉक में', AppLang.gu: 'સ્ટોકમાં'},
+  'product': {AppLang.en: 'Product', AppLang.hi: 'प्रोडक्ट', AppLang.gu: 'પ્રોડક્ટ'},
+  'active_products': {
+    AppLang.en: 'Active products',
+    AppLang.hi: 'सक्रिय प्रोडक्ट्स',
+    AppLang.gu: 'સક્રિય પ્રોડક્ટ્સ',
+  },
+  'inventory_at_cost': {
+    AppLang.en: 'Inventory at cost',
+    AppLang.hi: 'स्टॉक मूल्य',
+    AppLang.gu: 'સ્ટોક કિંમત',
+  },
+  'look_up_product': {
+    AppLang.en: 'Look up a product',
+    AppLang.hi: 'प्रोडक्ट खोजें',
+    AppLang.gu: 'પ્રોડક્ટ શોધો',
+  },
+  'look_up_sub': {
+    AppLang.en: 'Check prices, packs and stock',
+    AppLang.hi: 'कीमत, पैक और स्टॉक देखें',
+    AppLang.gu: 'કિંમત, પેક અને સ્ટોક જુઓ',
+  },
 };
 
 String tr(AppLang lang, String key) => _dict[key]?[lang] ?? _dict[key]?[AppLang.en] ?? key;

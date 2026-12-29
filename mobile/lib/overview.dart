@@ -32,6 +32,7 @@ class Overview extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final lang = ref.watch(langProvider);
     final user = ref.watch(apiProvider).user!;
     final summary = ref.watch(summaryProvider);
     void stock(String type) =>
@@ -81,11 +82,11 @@ class Overview extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
             children: [
               Text(
-                'Hello, ${user.name}',
+                '${tr(lang, 'hello')}, ${user.name}',
                 style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 4),
-              Text('Shop overview', style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
+              Text(tr(lang, 'shop_overview'), style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
               const SizedBox(height: 20),
               Material(
                 color: const Color(0xff074d46),
@@ -104,7 +105,7 @@ class Overview extends ConsumerWidget {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                value == null ? 'Active products' : 'Inventory at cost',
+                                value == null ? tr(lang, 'active_products') : tr(lang, 'inventory_at_cost'),
                                 style: const TextStyle(color: Colors.white),
                               ),
                             ),
@@ -153,7 +154,7 @@ class Overview extends ConsumerWidget {
               Row(
                 children: [
                   metric(
-                    'Low stock',
+                    tr(lang, 'low_stock'),
                     low,
                     Icons.trending_down_rounded,
                     const Color(0xffb77712),
@@ -161,7 +162,7 @@ class Overview extends ConsumerWidget {
                   ),
                   const SizedBox(width: 12),
                   metric(
-                    'Out of stock',
+                    tr(lang, 'out_of_stock'),
                     out,
                     Icons.remove_shopping_cart_outlined,
                     theme.colorScheme.error,
@@ -174,7 +175,7 @@ class Overview extends ConsumerWidget {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.receipt_long_outlined),
-                  title: const Text("Today's sales"),
+                  title: Text(tr(lang, 'todays_sales')),
                   subtitle: Text("${data['bills']} bills"),
                   trailing: Text(moneyTotal(data['sales']), style: theme.textTheme.titleMedium),
                   onTap: () => openInvoices(context, today: true),
@@ -182,14 +183,14 @@ class Overview extends ConsumerWidget {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.account_balance_wallet_outlined),
-                  title: const Text('Customer dues'),
+                  title: Text(tr(lang, 'customer_dues')),
                   trailing: Text(moneyTotal(data['unpaid']), style: theme.textTheme.titleMedium),
                   onTap: () => openInvoices(context, outstanding: true),
                 ),
               ],
               const SizedBox(height: 16),
               Text(
-                'Quick actions',
+                tr(lang, 'quick_actions'),
                 style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 10),
@@ -200,7 +201,7 @@ class Overview extends ConsumerWidget {
                     MaterialPageRoute(builder: (_) => const BillingScreen()),
                   ),
                   icon: const Icon(Icons.point_of_sale_rounded),
-                  label: const Text('New bill'),
+                  label: Text(tr(lang, 'new_bill')),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -218,12 +219,12 @@ class Overview extends ConsumerWidget {
                     }
                   },
                   icon: const Icon(Icons.add),
-                  label: const Text('Add product'),
+                  label: Text(tr(lang, 'add_product')),
                 ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.storefront_outlined),
-                title: const Text('Customers'),
+                title: Text(tr(lang, 'customers')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
                   context,
@@ -233,7 +234,7 @@ class Overview extends ConsumerWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.local_shipping_outlined),
-                title: const Text('Suppliers'),
+                title: Text(tr(lang, 'suppliers')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
                   context,
@@ -243,7 +244,7 @@ class Overview extends ConsumerWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.shopping_bag_outlined),
-                title: const Text('Purchases'),
+                title: Text(tr(lang, 'purchases')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
                   context,
@@ -253,7 +254,7 @@ class Overview extends ConsumerWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.receipt_outlined),
-                title: const Text('Expenses'),
+                title: Text(tr(lang, 'expenses')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
                   context,
@@ -263,7 +264,7 @@ class Overview extends ConsumerWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.account_balance_wallet_outlined),
-                title: const Text('Udhaar / Outstanding'),
+                title: Text(tr(lang, 'udhaar')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
                   context,
@@ -273,7 +274,7 @@ class Overview extends ConsumerWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.analytics_outlined),
-                title: const Text('Business dashboard'),
+                title: Text(tr(lang, 'dashboard')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
                   context,
@@ -283,7 +284,7 @@ class Overview extends ConsumerWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.assessment_outlined),
-                title: const Text('Reports & exports'),
+                title: Text(tr(lang, 'reports')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
                   context,
@@ -293,7 +294,7 @@ class Overview extends ConsumerWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.auto_awesome_outlined),
-                title: const Text('Smart tools (voice & camera)'),
+                title: Text(tr(lang, 'smart_tools')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
                   context,
@@ -303,15 +304,15 @@ class Overview extends ConsumerWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.search),
-                title: const Text('Look up a product'),
-                subtitle: const Text('Check prices, packs and stock'),
+                title: Text(tr(lang, 'look_up_product')),
+                subtitle: Text(tr(lang, 'look_up_sub')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => context.go('/products'),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.category_outlined),
-                title: const Text('Categories'),
+                title: Text(tr(lang, 'categories')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
                   context,

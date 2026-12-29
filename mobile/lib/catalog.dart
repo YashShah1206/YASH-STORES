@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'api.dart';
 import 'domain.dart';
+import 'l10n.dart';
 import 'product_detail.dart';
 import 'product_form.dart';
 import 'shared.dart';
@@ -72,6 +73,7 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(langProvider);
     final canEdit = (ref.watch(apiProvider).user?.canEdit ?? false) && widget.select == null;
     final results = ref.watch(productsProvider(filter));
     final categories = ref.watch(categoriesProvider).asData?.value ?? <Category>[];
@@ -83,7 +85,7 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
           ? FloatingActionButton.extended(
               onPressed: () => open(),
               icon: const Icon(Icons.add),
-              label: const Text('Product'),
+              label: Text(tr(lang, 'product')),
             )
           : null,
       body: Column(
@@ -109,7 +111,7 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
                   borderSide: BorderSide.none,
                 ),
                 prefixIcon: const Icon(Icons.search),
-                hintText: 'Name, alias, SKU or barcode',
+                hintText: tr(lang, 'search_hint'),
               ),
             ),
           ),
@@ -120,10 +122,10 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
               child: Row(
                 children: [
                   for (final e in {
-                    'all': 'All',
-                    'low': 'Low stock',
-                    'out': 'Out of stock',
-                    'available': 'In stock',
+                    'all': tr(lang, 'all'),
+                    'low': tr(lang, 'low_stock'),
+                    'out': tr(lang, 'out_of_stock'),
+                    'available': tr(lang, 'in_stock'),
                   }.entries)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
@@ -149,7 +151,7 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
                     isExpanded: true,
                     underline: const SizedBox.shrink(),
                     items: [
-                      const DropdownMenuItem(value: '', child: Text('All categories')),
+                      DropdownMenuItem(value: '', child: Text(tr(lang, 'all_categories'))),
                       for (final c in categories)
                         DropdownMenuItem(
                           value: c.id,
@@ -291,13 +293,14 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
   }
 }
 
-class ProductCard extends StatelessWidget {
+class ProductCard extends ConsumerWidget {
   const ProductCard(this.item, {super.key, required this.onTap, this.inventory = false});
   final Product item;
   final VoidCallback onTap;
   final bool inventory;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
     final colors = Theme.of(context).colorScheme;
     final low = item.stock <= item.minimum;
     return Card(
@@ -321,7 +324,7 @@ class ProductCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          item.name,
+                          localizedProductName(item.name, item.aliases, lang),
                           style: Theme.of(
                             context,
                           ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -352,11 +355,11 @@ class ProductCard extends StatelessWidget {
                       '₹${rupees(item.selling)} / ${item.baseUnit}',
                       style: TextStyle(color: colors.primary, fontWeight: FontWeight.bold),
                     ),
-                  if (!inventory) Text('Wholesale ₹${rupees(item.wholesale)}'),
+                  if (!inventory) Text('${tr(lang, 'wholesale')} ₹${rupees(item.wholesale)}'),
                   Text(
                     item.stock == 0
-                        ? 'Out of stock'
-                        : '${item.stock} × ${item.baseUnit}${low ? '  ·  Low stock' : ''}',
+                        ? tr(lang, 'out_of_stock')
+                        : '${item.stock} × ${item.baseUnit}${low ? '  ·  ${tr(lang, 'low_stock')}' : ''}',
                     style: TextStyle(
                       color: low ? colors.error : colors.primary,
                       fontWeight: FontWeight.w600,
