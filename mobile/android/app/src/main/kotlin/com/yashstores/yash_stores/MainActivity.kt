@@ -41,10 +41,10 @@ class MainActivity : FlutterActivity() {
                             startActivity(Intent.createChooser(send, "Share invoice"))
                             result.success(null)
                         }
-                        "sharePdfA4" -> shareHtmlAsPdf(invoice, 794, 1123, true, result)
-                        "sharePdfThermal" -> shareHtmlAsPdf(invoice, 420, 0, false, result)
-                        "shareImage" -> shareHtmlAsImage(invoice, 960, result)
-                        "shareThermalImage" -> shareHtmlAsImage(invoice, 620, result)
+                        "sharePdfA4" -> shareHtmlAsPdf(invoice, 794, true, result)
+                        "sharePdfThermal" -> shareHtmlAsPdf(invoice, 420, false, result)
+                        "shareImage" -> shareHtmlAsImage(invoice, 794, result)
+                        "shareThermalImage" -> shareHtmlAsImage(invoice, 420, result)
                         "print" -> printInvoice(invoice, false, result)
                         "printHtml" -> printInvoice(invoice, true, result)
                         else -> result.notImplemented()
@@ -57,14 +57,16 @@ class MainActivity : FlutterActivity() {
 
     private fun shareHtmlAsPdf(
         html: String,
-        widthPx: Int,
-        fixedHeightPx: Int,
+        cssWidthDp: Int,
         a4Fit: Boolean,
         result: MethodChannel.Result
     ) {
         printView?.destroy()
         val page = WebView(this)
         printView = page
+        val density = resources.displayMetrics.density
+        val renderW = (cssWidthDp * density).toInt()
+        val initialH = (900 * density).toInt()
         page.setBackgroundColor(Color.WHITE)
         page.settings.apply {
             javaScriptEnabled = false
@@ -73,8 +75,9 @@ class MainActivity : FlutterActivity() {
             blockNetworkLoads = true
             useWideViewPort = false
             loadWithOverviewMode = false
+            textZoom = 100
         }
-        page.layout(0, 0, widthPx, if (fixedHeightPx > 0) fixedHeightPx else 800)
+        page.layout(0, 0, renderW, initialH)
         page.webViewClient = object : WebViewClient() {
             private var started = false
             override fun onPageFinished(view: WebView, url: String) {
@@ -82,17 +85,25 @@ class MainActivity : FlutterActivity() {
                 started = true
                 Handler(Looper.getMainLooper()).postDelayed({
                     try {
-                        val widthSpec = View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY)
-                        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-                        view.measure(widthSpec, heightSpec)
-                        val measuredH = view.measuredHeight.coerceAtLeast(300)
-                        val pageH = if (a4Fit) measuredH.coerceAtLeast(fixedHeightPx) else measuredH
-                        view.layout(0, 0, widthPx, pageH)
+                        val contentH = (view.contentHeight * density).toInt()
+                        val minH = if (a4Fit) (renderW * 1.414f).toInt() else (180 * density).toInt()
+                        val renderH = (contentH + (12 * density).toInt()).coerceAtLeast(minH)
+                        view.measure(
+                            View.MeasureSpec.makeMeasureSpec(renderW, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(renderH, View.MeasureSpec.EXACTLY)
+                        )
+                        view.layout(0, 0, renderW, renderH)
+
+                        // Fit cleanly to standard mobile-friendly PDF width (595pt for A4, 420pt for receipt)
+                        val pdfW = if (a4Fit) 595 else 420
+                        val scaleFactor = pdfW.toFloat() / renderW.toFloat()
+                        val pdfH = (renderH * scaleFactor).toInt().coerceAtLeast(320)
 
                         val pdf = PdfDocument()
-                        val pageInfo = PdfDocument.PageInfo.Builder(widthPx, pageH, 1).create()
+                        val pageInfo = PdfDocument.PageInfo.Builder(pdfW, pdfH, 1).create()
                         val pdfPage = pdf.startPage(pageInfo)
                         pdfPage.canvas.drawColor(Color.WHITE)
+                        pdfPage.canvas.scale(scaleFactor, scaleFactor)
                         view.draw(pdfPage.canvas)
                         pdf.finishPage(pdfPage)
 
@@ -118,7 +129,7 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Exception) {
                         result.error("PDF", "Could not generate invoice PDF", null)
                     }
-                }, 300)
+                }, 400)
             }
         }
         page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
