@@ -1391,11 +1391,11 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
       const channel = MethodChannel('yash_stores/invoices');
       switch (action) {
         case 'printReceipt':
-          await channel.invokeMethod('printHtml', receiptHtml(invoice));
+          await channel.invokeMethod('printThermal', receiptHtml(invoice));
         case 'printA4':
           await channel.invokeMethod('printHtml', invoiceHtml(invoice));
         case 'printThermal':
-          await channel.invokeMethod('printHtml', thermalInvoiceHtml(invoice));
+          await channel.invokeMethod('printThermal', thermalInvoiceHtml(invoice));
         case 'shareReceiptPdf':
           await channel.invokeMethod('sharePdfThermal', receiptHtml(invoice));
         case 'shareA4Pdf':
@@ -1411,7 +1411,7 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
         case 'shareText':
           await channel.invokeMethod('share', invoiceText(invoice));
         default:
-          await channel.invokeMethod('printHtml', receiptHtml(invoice));
+          await channel.invokeMethod('printThermal', receiptHtml(invoice));
       }
     } catch (_) {
       if (mounted)

@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.pdf.PdfDocument
 import android.os.Handler
 import android.os.Looper
+import android.print.PrintAttributes
 import android.print.PrintManager
 import android.text.TextUtils
 import android.view.View
@@ -45,8 +46,9 @@ class MainActivity : FlutterActivity() {
                         "sharePdfThermal" -> shareHtmlAsPdf(invoice, 420, false, result)
                         "shareImage" -> shareHtmlAsImage(invoice, 794, result)
                         "shareThermalImage" -> shareHtmlAsImage(invoice, 420, result)
-                        "print" -> printInvoice(invoice, false, result)
-                        "printHtml" -> printInvoice(invoice, true, result)
+                        "print" -> printInvoice(invoice, false, false, result)
+                        "printHtml" -> printInvoice(invoice, true, false, result)
+                        "printThermal" -> printInvoice(invoice, true, true, result)
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
@@ -194,7 +196,12 @@ class MainActivity : FlutterActivity() {
         page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
     }
 
-    private fun printInvoice(invoice: String, isHtml: Boolean, result: MethodChannel.Result) {
+    private fun printInvoice(
+        invoice: String,
+        isHtml: Boolean,
+        isThermalRoll: Boolean,
+        result: MethodChannel.Result
+    ) {
         printView?.destroy()
         val page = WebView(this)
         printView = page
@@ -203,6 +210,7 @@ class MainActivity : FlutterActivity() {
             allowFileAccess = false
             allowContentAccess = false
             blockNetworkLoads = true
+            textZoom = 100
         }
         page.webViewClient = object : WebViewClient() {
             private var started = false
@@ -212,7 +220,17 @@ class MainActivity : FlutterActivity() {
                 try {
                     val manager = getSystemService(PRINT_SERVICE) as PrintManager
                     val name = "Yash Stores invoice"
-                    manager.print(name, view.createPrintDocumentAdapter(name), null)
+                    val media = if (isThermalRoll) {
+                        PrintAttributes.MediaSize("THERMAL_80MM", "80mm Thermal Roll", 3150, 7874)
+                    } else {
+                        PrintAttributes.MediaSize.ISO_A4
+                    }
+                    val attrs = PrintAttributes.Builder()
+                        .setMediaSize(media)
+                        .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                        .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+                        .build()
+                    manager.print(name, view.createPrintDocumentAdapter(name), attrs)
                     result.success(null)
                 } catch (e: Exception) {
                     result.error("PRINT", "Could not open print service", null)
