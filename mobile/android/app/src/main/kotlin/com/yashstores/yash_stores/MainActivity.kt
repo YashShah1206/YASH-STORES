@@ -1,10 +1,12 @@
 package com.yashstores.yash_stores
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.pdf.PdfDocument
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.print.PrintAttributes
@@ -27,12 +29,55 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "yash_stores/invoices")
             .setMethodCallHandler { call, result ->
-                val invoice = call.arguments as? String
-                if (invoice.isNullOrBlank()) {
-                    result.error("EMPTY", "Invoice required", null)
-                    return@setMethodCallHandler
-                }
                 try {
+                    when (call.method) {
+                        "sendWhatsAppPdf" -> {
+                            @Suppress("UNCHECKED_CAST")
+                            val args = call.arguments as? Map<String, Any?>
+                            val html = args?.get("html") as? String ?: ""
+                            val text = args?.get("text") as? String
+                            val phone = args?.get("phone") as? String
+                            val fileName = (args?.get("fileName") as? String)?.ifBlank { "Yash_Stores_Invoice.pdf" }
+                                ?: "Yash_Stores_Invoice.pdf"
+                            if (html.isBlank()) {
+                                result.error("EMPTY", "Invoice HTML required", null)
+                                return@setMethodCallHandler
+                            }
+                            shareHtmlAsPdf(html, 794, true, result, text, phone, fileName, true)
+                            return@setMethodCallHandler
+                        }
+                        "sendWhatsAppText" -> {
+                            @Suppress("UNCHECKED_CAST")
+                            val args = call.arguments as? Map<String, Any?>
+                            val phone = normalizeIndianPhone(args?.get("phone") as? String)
+                            val text = args?.get("text") as? String ?: ""
+                            val url = if (phone.isNotEmpty()) {
+                                "https://api.whatsapp.com/send?phone=$phone&text=${Uri.encode(text)}"
+                            } else {
+                                "https://api.whatsapp.com/send?text=${Uri.encode(text)}"
+                            }
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            result.success(null)
+                            return@setMethodCallHandler
+                        }
+                        "sendSms" -> {
+                            @Suppress("UNCHECKED_CAST")
+                            val args = call.arguments as? Map<String, Any?>
+                            val phone = normalizeIndianPhone(args?.get("phone") as? String)
+                            val text = args?.get("text") as? String ?: ""
+                            val smsIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$phone")).apply {
+                                putExtra("sms_body", text)
+                            }
+                            startActivity(smsIntent)
+                            result.success(null)
+                            return@setMethodCallHandler
+                        }
+                    }
+                    val invoice = call.arguments as? String
+                    if (invoice.isNullOrBlank()) {
+                        result.error("EMPTY", "Invoice required", null)
+                        return@setMethodCallHandler
+                    }
                     when (call.method) {
                         "share" -> {
                             val send = Intent(Intent.ACTION_SEND).apply {
@@ -57,11 +102,36 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    private fun normalizeIndianPhone(raw: String?): String {
+        val digits = (raw ?: "").filter { it.isDigit() }
+        return when {
+            digits.length == 10 -> "91$digits"
+            digits.length > 10 && digits.startsWith("91") -> digits
+            digits.length > 10 && digits.startsWith("0") -> "91${digits.drop(1)}"
+            else -> digits
+        }
+    }
+
+    private fun findWhatsAppPackage(): String? {
+        for (pkg in listOf("com.whatsapp.w4b", "com.whatsapp")) {
+            try {
+                packageManager.getPackageInfo(pkg, PackageManager.GET_ACTIVITIES)
+                return pkg
+            } catch (_: Exception) {
+            }
+        }
+        return null
+    }
+
     private fun shareHtmlAsPdf(
         html: String,
         cssWidthDp: Int,
         a4Fit: Boolean,
-        result: MethodChannel.Result
+        result: MethodChannel.Result,
+        captionText: String? = null,
+        phone: String? = null,
+        fileName: String = "Yash_Stores_Invoice.pdf",
+        preferWhatsApp: Boolean = false
     ) {
         printView?.destroy()
         val page = WebView(this)
@@ -110,7 +180,8 @@ class MainActivity : FlutterActivity() {
                         pdf.finishPage(pdfPage)
 
                         val dir = File(cacheDir, "invoices").apply { mkdirs() }
-                        val outFile = File(dir, "Yash_Stores_Invoice.pdf")
+                        val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                        val outFile = File(dir, safeName)
                         FileOutputStream(outFile).use { stream ->
                             pdf.writeTo(stream)
                         }
@@ -121,12 +192,27 @@ class MainActivity : FlutterActivity() {
                             "${packageName}.fileprovider",
                             outFile
                         )
+                        val waPkg = if (preferWhatsApp) findWhatsAppPackage() else null
+                        val waPhone = normalizeIndianPhone(phone)
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "application/pdf"
                             putExtra(Intent.EXTRA_STREAM, uri)
+                            if (!captionText.isNullOrBlank()) {
+                                putExtra(Intent.EXTRA_TEXT, captionText)
+                            }
+                            if (waPkg != null) {
+                                setPackage(waPkg)
+                                if (waPhone.length >= 12) {
+                                    putExtra("jid", "$waPhone@s.whatsapp.net")
+                                }
+                            }
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
-                        startActivity(Intent.createChooser(send, "Share invoice PDF"))
+                        if (waPkg != null) {
+                            startActivity(send)
+                        } else {
+                            startActivity(Intent.createChooser(send, "Share invoice PDF"))
+                        }
                         result.success(null)
                     } catch (e: Exception) {
                         result.error("PDF", "Could not generate invoice PDF", null)

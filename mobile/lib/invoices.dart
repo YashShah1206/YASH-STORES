@@ -634,6 +634,73 @@ String invoiceText(Json invoice) {
   ].join('\n');
 }
 
+String premiumBillMessage(Json invoice, AppLang lang) {
+  final d = invoice['details'] as Json;
+  final customer = d['customer'] as Json?;
+  final itemLines = rows(d['lines']);
+  final totalPaise = (invoice['totalPaise'] as int?) ?? 0;
+  final duePaise = (invoice['duePaise'] as int?) ?? 0;
+  final paidPaise = totalPaise - duePaise;
+  final discountPaise = (d['discountPaise'] as int?) ?? 0;
+  final billDate = localDate(invoice['createdAt']).split('   ').first;
+  final custName = customer?['name']?.toString() ?? tr(lang, 'walk_in');
+  final statusText = invoice['status'] == 'CANCELLED'
+      ? tr(lang, 'cancelled')
+      : duePaise == 0
+      ? tr(lang, 'paid_in_full')
+      : paidPaise > 0
+      ? tr(lang, 'partially_paid')
+      : tr(lang, 'unpaid_credit');
+
+  final header = switch (lang) {
+    AppLang.gu => '🙏 *નમસ્તે $custName,*\n*યશ સ્ટોર્સ* માંથી ખરીદી કરવા બદલ આભાર! ✨',
+    AppLang.hi => '🙏 *नमस्ते $custName,*\n*यश स्टोर्स* से खरीदारी करने के लिए धन्यवाद! ✨',
+    AppLang.en => '🙏 *Namaste $custName,*\nThank you for shopping with *YASH STORES*! ✨',
+  };
+  final itemsBlock = itemLines
+      .asMap()
+      .entries
+      .map((e) {
+        final l = e.value;
+        final name = localizedProductName(l['name'].toString(), null, lang);
+        return '${e.key + 1}. *$name* — ${l['quantity']} ${l['unit']} × ₹${rupees(l['pricePaise'])} = *₹${rupees(l['amountPaise'])}*';
+      })
+      .join('\n');
+  final footer = switch (lang) {
+    AppLang.gu =>
+      '📄 આપનું રંગીન *A4 ટેક્સ/કેશ બિલ PDF* આ મેસેજ સાથે જોડેલ છે.\n'
+      'કોઈ પણ પૂછપરછ માટે અમારો સંપર્ક કરો. ફરી પધારજો! 🙏\n'
+      '— *ટીમ યશ સ્ટોર્સ*',
+    AppLang.hi =>
+      '📄 आपका रंगीन *A4 बिल PDF* इस मैसेज के साथ संलग्न है।\n'
+      'किसी भी सहायता के लिए संपर्क करें। फिर पधारें! 🙏\n'
+      '— *टीम यश स्टोर्स*',
+    AppLang.en =>
+      '📄 Your colorful *A4 Invoice PDF* is attached with this message.\n'
+      'For any assistance or orders, feel free to reply here. Visit again! 🙏\n'
+      '— *Team Yash Stores*',
+  };
+
+  return [
+    header,
+    '',
+    '━━━━━━━━━━━━━━━━━━━━',
+    '🧾 *${tr(lang, 'bill_no')}:* #${invoice['number']}   |   📅 $billDate',
+    if (d['sellerGstin'] != null) 'GSTIN: ${d['sellerGstin']}',
+    '━━━━━━━━━━━━━━━━━━━━',
+    itemsBlock,
+    '━━━━━━━━━━━━━━━━━━━━',
+    '${tr(lang, 'subtotal')}: ₹${rupees(d['subtotalPaise'])}',
+    if (discountPaise > 0) '${tr(lang, 'discount')}: -₹${rupees(discountPaise)} 🎉',
+    '*${tr(lang, 'net_payable')}: ₹${rupees(totalPaise)}*',
+    '${tr(lang, 'amount_paid')}: ₹${rupees(paidPaise)}',
+    if (duePaise > 0) '*${tr(lang, 'balance_due')}: ₹${rupees(duePaise)}*',
+    '✅ *${tr(lang, 'status_prefix')}:* $statusText',
+    '━━━━━━━━━━━━━━━━━━━━',
+    footer,
+  ].join('\n');
+}
+
 List<String> totals(Json d) => [
   "Subtotal  ₹${rupees(d['subtotalPaise'])}",
   "Discount  ₹${rupees(d['discountPaise'])}",
@@ -1502,6 +1569,109 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
     return {...invoice, 'details': details};
   }
 
+  Future<String?> _askPhone(String? existing, AppLang lang) async {
+    final ctrl = TextEditingController(text: existing ?? '');
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          lang == AppLang.gu
+              ? 'ગ્રાહકનો મોબાઇલ નંબર'
+              : lang == AppLang.hi
+              ? 'ग्राहक का मोबाइल नंबर'
+              : 'Customer mobile number',
+        ),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            labelText: 'Mobile number',
+            hintText: '9876543210',
+            prefixText: '+91 ',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(lang, 'cancel'))),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('Send'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _sendWhatsAppPdf() async {
+    final target = localizedInvoice;
+    final existingPhone = (target['details']?['customer']?['phone'])?.toString().trim();
+    String? phone = existingPhone;
+    if (phone == null || phone.isEmpty) {
+      phone = await _askPhone(existingPhone, billLang);
+      if (phone == null) return;
+    }
+    try {
+      const channel = MethodChannel('yash_stores/invoices');
+      await channel.invokeMethod('sendWhatsAppPdf', {
+        'html': invoiceHtml(target),
+        'text': premiumBillMessage(target, billLang),
+        'phone': phone,
+        'fileName': 'Yash_Stores_Bill_${target['number']}.pdf',
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Could not open WhatsApp.')));
+      }
+    }
+  }
+
+  Future<void> _sendWhatsAppText() async {
+    final target = localizedInvoice;
+    final existingPhone = (target['details']?['customer']?['phone'])?.toString().trim();
+    String? phone = existingPhone;
+    if (phone == null || phone.isEmpty) {
+      phone = await _askPhone(existingPhone, billLang);
+      if (phone == null) return;
+    }
+    try {
+      const channel = MethodChannel('yash_stores/invoices');
+      await channel.invokeMethod('sendWhatsAppText', {
+        'phone': phone,
+        'text': premiumBillMessage(target, billLang),
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Could not open WhatsApp.')));
+      }
+    }
+  }
+
+  Future<void> _sendSms() async {
+    final target = localizedInvoice;
+    final existingPhone = (target['details']?['customer']?['phone'])?.toString().trim();
+    String? phone = existingPhone;
+    if (phone == null || phone.isEmpty) {
+      phone = await _askPhone(existingPhone, billLang);
+      if (phone == null) return;
+    }
+    try {
+      const channel = MethodChannel('yash_stores/invoices');
+      await channel.invokeMethod('sendSms', {
+        'phone': phone,
+        'text': premiumBillMessage(target, billLang).replaceAll('*', ''),
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Could not open SMS app.')));
+      }
+    }
+  }
+
   Future<void> send(String action) async {
     final target = localizedInvoice;
     try {
@@ -1686,7 +1856,43 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
           Text(localDate(invoice['createdAt'])),
           const SizedBox(height: 12),
           InvoiceBody(localizedInvoice['details'], invoiceMeta: localizedInvoice, lang: billLang),
-          const Divider(height: 32),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF1B5E20),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: _sendWhatsAppPdf,
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            label: Text(
+              billLang == AppLang.gu
+                  ? 'WhatsApp પર A4 બિલ PDF + મેસેજ મોકલો'
+                  : billLang == AppLang.hi
+                  ? 'WhatsApp पर A4 बिल PDF + मैसेज भेजें'
+                  : 'Send A4 Bill PDF + Msg on WhatsApp',
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _sendWhatsAppText,
+                  icon: const Icon(Icons.chat_outlined),
+                  label: const Text('WhatsApp Text'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _sendSms,
+                  icon: const Icon(Icons.sms_outlined),
+                  label: const Text('SMS'),
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 28),
           for (final r in rows(invoice['payments']))
             ListTile(
               contentPadding: EdgeInsets.zero,
