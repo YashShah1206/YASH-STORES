@@ -31,7 +31,8 @@ class MainActivity : FlutterActivity() {
                             startActivity(Intent.createChooser(send, "Share invoice"))
                             result.success(null)
                         }
-                        "print" -> printInvoice(invoice, result)
+                        "print" -> printInvoice(invoice, false, result)
+                        "printHtml" -> printInvoice(invoice, true, result)
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
@@ -40,7 +41,7 @@ class MainActivity : FlutterActivity() {
             }
     }
 
-    private fun printInvoice(invoice: String, result: MethodChannel.Result) {
+    private fun printInvoice(invoice: String, isHtml: Boolean, result: MethodChannel.Result) {
         printView?.destroy()
         val page = WebView(this)
         printView = page
@@ -65,9 +66,13 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
-        val html = "<html><head><meta charset='UTF-8'/></head>" +
-            "<body style='padding:20px;font:16px/1.5 sans-serif;white-space:pre-wrap;overflow-wrap:anywhere'>" +
-            TextUtils.htmlEncode(invoice) + "</body></html>"
+        val html = if (isHtml) {
+            invoice
+        } else {
+            "<html><head><meta charset='UTF-8'/></head>" +
+                "<body style='padding:20px;font:16px/1.5 sans-serif;white-space:pre-wrap;overflow-wrap:anywhere'>" +
+                TextUtils.htmlEncode(invoice) + "</body></html>"
+        }
         page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
     }
 

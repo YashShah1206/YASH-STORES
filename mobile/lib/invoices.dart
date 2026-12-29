@@ -869,6 +869,250 @@ class InvoiceBody extends StatelessWidget {
   }
 }
 
+String _escHtml(Object? raw) => (raw ?? '')
+    .toString()
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+
+String invoiceHtml(Json invoice) {
+  final d = invoice['details'] as Json;
+  final customer = d['customer'] as Json?;
+  final itemLines = rows(d['lines']);
+  final payments = rows(invoice['payments']);
+  final totalQty = itemLines.fold<int>(0, (s, l) => s + ((l['quantity'] as num?)?.toInt() ?? 0));
+  final totalPaise = (invoice['totalPaise'] as int?) ?? 0;
+  final duePaise = (invoice['duePaise'] as int?) ?? 0;
+  final paidPaise = totalPaise - duePaise;
+  final discountPaise = (d['discountPaise'] as int?) ?? 0;
+  final isGst = d['tax'] != 'NORMAL';
+  final isCancelled = invoice['status'] == 'CANCELLED';
+  final payStatus = isCancelled
+      ? 'CANCELLED'
+      : duePaise == 0
+      ? 'PAID IN FULL'
+      : paidPaise > 0
+      ? 'PARTIALLY PAID'
+      : 'UNPAID / CREDIT';
+  final payMethods = payments.isEmpty
+      ? 'CREDIT'
+      : payments.map((p) => p['method'].toString()).toSet().join(' / ');
+  final invDate = localDate(invoice['createdAt']).split('   ').first;
+  final invTime = localDate(invoice['createdAt']).contains('   ')
+      ? localDate(invoice['createdAt']).split('   ').last
+      : '';
+
+  final itemRows = StringBuffer();
+  for (var i = 0; i < itemLines.length; i++) {
+    final l = itemLines[i];
+    itemRows.writeln('''
+      <tr>
+        <td class="c">${i + 1}</td>
+        <td class="c">${_escHtml(l['hsn'] ?? '-')}</td>
+        <td><strong>${_escHtml(l['name'])}</strong><br/><span class="muted">${_escHtml(l['unit'])}${l['hsn'] != null ? ' · GST ${rupees(l['bps'])}%' : ''}</span></td>
+        <td class="r">${_escHtml(l['quantity'])}</td>
+        <td class="r">${rupees(l['pricePaise'])}</td>
+        <td class="r"><strong>${rupees(l['amountPaise'])}</strong></td>
+      </tr>
+    ''');
+  }
+
+  final gstTable = isGst
+      ? '''
+      <div class="section-title">GST BREAKUP DETAILS (AMOUNT IN Rs.)</div>
+      <table class="grid">
+        <thead>
+          <tr>
+            <th>TAX SUMMARY</th>
+            <th class="r">TAXABLE AMT (Rs.)</th>
+            <th class="r">CGST (Rs.)</th>
+            <th class="r">SGST (Rs.)</th>
+            <th class="r">IGST (Rs.)</th>
+            <th class="r">TOTAL TAX (Rs.)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>${_escHtml(d['tax'] == 'LOCAL' ? 'LOCAL (CGST + SGST)' : 'INTERSTATE (IGST)')}</td>
+            <td class="r">${rupees(d['taxablePaise'])}</td>
+            <td class="r">${rupees(d['cgstPaise'] ?? 0)}</td>
+            <td class="r">${rupees(d['sgstPaise'] ?? 0)}</td>
+            <td class="r">${rupees(d['igstPaise'] ?? 0)}</td>
+            <td class="r"><strong>${rupees(d['taxPaise'] ?? 0)}</strong></td>
+          </tr>
+        </tbody>
+      </table>
+      '''
+      : '';
+
+  final paymentList = payments.isEmpty
+      ? '<div class="muted">No payment recorded yet.</div>'
+      : payments
+            .map(
+              (p) =>
+                  '<div class="pay-row"><span>${_escHtml(p['method'])} (${_escHtml(localDate(p['createdAt']).split('   ').first)})</span><strong>Rs. ${rupees(p['amountPaise'])}</strong></div>',
+            )
+            .join();
+
+  return '''
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"/>
+<style>
+  @page { size: A4; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #1a1a1a; background: #fff; }
+  .sheet { border: 1.5px solid #222; }
+  .header { display: table; width: 100%; border-bottom: 1.5px solid #222; }
+  .header > div { display: table-cell; vertical-align: middle; padding: 10px 12px; }
+  .brand-box { width: 28%; border-right: 1px solid #999; }
+  .brand-logo { font-size: 22px; font-weight: 900; color: #1b5e20; letter-spacing: 0.5px; }
+  .brand-sub { font-size: 9px; color: #1b5e20; font-weight: bold; letter-spacing: 1.2px; }
+  .center-box { width: 44%; text-align: center; }
+  .store-title { font-size: 15px; font-weight: bold; margin-bottom: 3px; }
+  .right-box { width: 28%; text-align: right; border-left: 1px solid #999; }
+  .inv-badge { font-size: 13px; font-weight: bold; color: #1b5e20; letter-spacing: 0.8px; }
+  .inv-no { font-size: 14px; font-weight: bold; margin-top: 2px; }
+  .meta { display: table; width: 100%; background: #f2f4f2; border-bottom: 1.5px solid #222; }
+  .meta > div { display: table-cell; width: 50%; padding: 8px 12px; vertical-align: top; }
+  .meta > div:first-child { border-right: 1px solid #999; }
+  .kv { margin: 2px 0; }
+  .kv b { display: inline-block; min-width: 110px; }
+  table.grid { width: 100%; border-collapse: collapse; }
+  table.grid th, table.grid td { border: 1px solid #777; padding: 6px 8px; vertical-align: top; }
+  table.grid thead th { background: #e8ece8; font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px; color: #111; }
+  .c { text-align: center; }
+  .r { text-align: right; }
+  .muted { color: #555; font-size: 9.5px; }
+  .summary-wrap { display: table; width: 100%; border-bottom: 1px solid #777; }
+  .summary-left { display: table-cell; width: 58%; padding: 10px 12px; vertical-align: top; }
+  .summary-right { display: table-cell; width: 42%; border-left: 1px solid #777; vertical-align: top; }
+  .sum-row { display: table; width: 100%; padding: 5px 10px; border-bottom: 1px solid #ddd; }
+  .sum-row span { display: table-cell; }
+  .sum-row span:last-child { text-align: right; }
+  .payable { display: table; width: 100%; background: #e8f5e9; padding: 8px 10px; border-top: 1.5px solid #1b5e20; font-size: 13px; font-weight: bold; color: #1b5e20; }
+  .payable span { display: table-cell; }
+  .payable span:last-child { text-align: right; }
+  .boxes { display: table; width: 100%; padding: 10px 12px; }
+  .box-cell { display: table-cell; width: 50%; vertical-align: top; }
+  .box-cell:first-child { padding-right: 8px; }
+  .box-cell:last-child { padding-left: 8px; }
+  .dash-box { border: 1.5px dashed #555; border-radius: 10px; background: #f8f9f8; padding: 10px 12px; }
+  .status-paid { border-color: #1b5e20; background: #f1f8e9; color: #1b5e20; }
+  .status-due { border-color: #b71c1c; background: #ffebee; color: #b71c1c; }
+  .pay-row { display: table; width: 100%; font-size: 10px; margin-top: 2px; }
+  .pay-row span, .pay-row strong { display: table-cell; }
+  .pay-row strong { text-align: right; }
+  .section-title { font-size: 9.5px; font-weight: bold; padding: 8px 12px 4px; color: #1b5e20; letter-spacing: 0.5px; }
+  .footer { background: #e8ece8; border-top: 1.5px solid #222; padding: 7px 12px; font-size: 9.5px; display: table; width: 100%; }
+  .footer > div { display: table-cell; }
+  .footer > div:last-child { text-align: right; }
+  .terms { padding: 8px 12px; font-size: 9px; color: #444; }
+  .thanks { text-align: center; font-weight: bold; font-size: 11px; color: #1b5e20; padding-bottom: 8px; letter-spacing: 0.8px; }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="header">
+    <div class="brand-box">
+      <div class="brand-logo">YASH STORES</div>
+      <div class="brand-sub">WHOLESALE &amp; RETAIL</div>
+    </div>
+    <div class="center-box">
+      <div class="store-title">Yash Stores</div>
+      <div class="muted">${_escHtml(d['sellerAddress'] ?? 'Wholesale Business')}</div>
+      ${d['sellerGstin'] != null ? '<div class="muted"><strong>GSTIN:</strong> ${_escHtml(d['sellerGstin'])}</div>' : ''}
+    </div>
+    <div class="right-box">
+      <div class="inv-badge">${isGst ? 'TAX INVOICE' : 'CASH MEMO'}</div>
+      <div class="inv-no">Bill #${_escHtml(invoice['number'])}</div>
+      <div class="muted">${_escHtml(d['mode'])}</div>
+    </div>
+  </div>
+
+  <div class="meta">
+    <div>
+      <div class="kv"><b>INVOICE NUMBER:</b> #${_escHtml(invoice['number'])}</div>
+      <div class="kv"><b>INVOICE DATE:</b> ${_escHtml(invDate)} ${invTime.isNotEmpty ? _escHtml(invTime) : ''}</div>
+      <div class="kv"><b>PAYMENT MODE:</b> ${_escHtml(payMethods)}</div>
+      <div class="kv"><b>TOTAL ITEMS:</b> ${itemLines.length} &nbsp;&nbsp; <b>TOTAL QTY:</b> $totalQty</div>
+      <div class="kv"><b>CASHIER:</b> ${_escHtml(d['cashier'])}</div>
+    </div>
+    <div>
+      <div class="kv"><b>CUSTOMER NAME:</b> ${_escHtml(customer?['name'] ?? 'Walk-in customer')}</div>
+      ${customer?['phone'] != null ? '<div class="kv"><b>MOBILE NUMBER:</b> ${_escHtml(customer!['phone'])}</div>' : ''}
+      <div class="kv"><b>DELIVERY MODE:</b> SHOP PICKUP</div>
+      ${customer?['address'] != null ? '<div class="kv"><b>ADDRESS:</b> ${_escHtml(customer!['address'])}</div>' : ''}
+      ${customer?['gstin'] != null ? '<div class="kv"><b>BUYER GSTIN:</b> ${_escHtml(customer!['gstin'])}</div>' : ''}
+    </div>
+  </div>
+
+  <table class="grid">
+    <thead>
+      <tr>
+        <th class="c" style="width:7%">SR NO.</th>
+        <th class="c" style="width:12%">HSN</th>
+        <th style="width:45%">ITEM(S) PURCHASED</th>
+        <th class="r" style="width:8%">QTY</th>
+        <th class="r" style="width:14%">RATE (Rs.)</th>
+        <th class="r" style="width:14%">VALUE (Rs.)</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${itemRows.toString()}
+    </tbody>
+  </table>
+
+  <div class="summary-wrap">
+    <div class="summary-left">
+      <div class="muted" style="margin-bottom:4px"><strong>PAYMENT RECEIPTS</strong></div>
+      $paymentList
+    </div>
+    <div class="summary-right">
+      <div class="sum-row"><span>SUB TOTAL</span><span>Rs. ${rupees(d['subtotalPaise'])}</span></div>
+      ${discountPaise > 0 ? '<div class="sum-row" style="color:#1b5e20"><span>DISCOUNT</span><span>-Rs. ${rupees(discountPaise)}</span></div>' : ''}
+      ${isGst ? '<div class="sum-row"><span>TAXABLE VALUE</span><span>Rs. ${rupees(d['taxablePaise'])}</span></div>' : ''}
+      ${d['tax'] == 'LOCAL' ? '<div class="sum-row"><span>CGST</span><span>Rs. ${rupees(d['cgstPaise'])}</span></div><div class="sum-row"><span>SGST</span><span>Rs. ${rupees(d['sgstPaise'])}</span></div>' : ''}
+      ${d['tax'] == 'INTERSTATE' ? '<div class="sum-row"><span>IGST</span><span>Rs. ${rupees(d['igstPaise'])}</span></div>' : ''}
+      <div class="payable"><span>AMOUNT PAYABLE:</span><span>Rs. ${rupees(totalPaise)}</span></div>
+    </div>
+  </div>
+
+  $gstTable
+
+  <div class="boxes">
+    <div class="box-cell">
+      <div class="dash-box">
+        <div class="pay-row"><span>Total Bill Value:</span><strong>Rs. ${rupees(d['subtotalPaise'])}</strong></div>
+        <div class="pay-row" style="color:#1b5e20"><span>Total Savings / Discount:</span><strong>Rs. ${rupees(discountPaise)}</strong></div>
+      </div>
+    </div>
+    <div class="box-cell">
+      <div class="dash-box ${isCancelled || duePaise > 0 ? 'status-due' : 'status-paid'}">
+        <div style="text-align:center;font-weight:bold;font-size:12px;margin-bottom:4px">$payStatus</div>
+        <div class="pay-row"><span>Amount Received:</span><strong>Rs. ${rupees(paidPaise)}</strong></div>
+        <div class="pay-row"><span>Balance Due / Udhaar:</span><strong>Rs. ${rupees(duePaise)}</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div><strong>YASH STORES</strong>${d['sellerGstin'] != null ? ' &nbsp;|&nbsp; GSTIN: ${_escHtml(d['sellerGstin'])}' : ''}</div>
+    <div>Invoice #${_escHtml(invoice['number'])}</div>
+  </div>
+  <div class="terms">
+    Goods once sold will be exchanged as per shop policy. Subject to local jurisdiction. This is a computer generated invoice.
+  </div>
+  <div class="thanks">THANK YOU FOR SHOPPING WITH YASH STORES!</div>
+</div>
+</body>
+</html>
+''';
+}
+
 class InvoiceScreen extends ConsumerStatefulWidget {
   const InvoiceScreen(this.invoice, {super.key});
   final Json invoice;
@@ -880,7 +1124,12 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
   late Json invoice = widget.invoice;
   Future<void> send(String action) async {
     try {
-      await const MethodChannel('yash_stores/invoices').invokeMethod(action, invoiceText(invoice));
+      const channel = MethodChannel('yash_stores/invoices');
+      if (action == 'print') {
+        await channel.invokeMethod('printHtml', invoiceHtml(invoice));
+      } else {
+        await channel.invokeMethod(action, invoiceText(invoice));
+      }
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(
