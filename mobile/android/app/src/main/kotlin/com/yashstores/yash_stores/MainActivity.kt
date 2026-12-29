@@ -31,6 +31,21 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
+                        "sendWhatsAppBill" -> {
+                            @Suppress("UNCHECKED_CAST")
+                            val args = call.arguments as? Map<String, Any?>
+                            val html = args?.get("html") as? String ?: ""
+                            val text = args?.get("text") as? String
+                            val phone = args?.get("phone") as? String
+                            val fileName = (args?.get("fileName") as? String)?.ifBlank { "Yash_Stores_Bill.png" }
+                                ?: "Yash_Stores_Bill.png"
+                            if (html.isBlank()) {
+                                result.error("EMPTY", "Invoice HTML required", null)
+                                return@setMethodCallHandler
+                            }
+                            shareHtmlAsImage(html, 794, result, text, phone, fileName, true)
+                            return@setMethodCallHandler
+                        }
                         "sendWhatsAppPdf" -> {
                             @Suppress("UNCHECKED_CAST")
                             val args = call.arguments as? Map<String, Any?>
@@ -223,10 +238,21 @@ class MainActivity : FlutterActivity() {
         page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
     }
 
-    private fun shareHtmlAsImage(html: String, widthPx: Int, result: MethodChannel.Result) {
+    private fun shareHtmlAsImage(
+        html: String,
+        cssWidthDp: Int,
+        result: MethodChannel.Result,
+        captionText: String? = null,
+        phone: String? = null,
+        fileName: String = "Yash_Stores_Invoice.png",
+        preferWhatsApp: Boolean = false
+    ) {
         printView?.destroy()
         val page = WebView(this)
         printView = page
+        val density = resources.displayMetrics.density
+        val renderW = (cssWidthDp * density).toInt()
+        val initialH = (900 * density).toInt()
         page.setBackgroundColor(Color.WHITE)
         page.settings.apply {
             javaScriptEnabled = false
@@ -235,8 +261,9 @@ class MainActivity : FlutterActivity() {
             blockNetworkLoads = true
             useWideViewPort = false
             loadWithOverviewMode = false
+            textZoom = 100
         }
-        page.layout(0, 0, widthPx, 1000)
+        page.layout(0, 0, renderW, initialH)
         page.webViewClient = object : WebViewClient() {
             private var started = false
             override fun onPageFinished(view: WebView, url: String) {
@@ -244,18 +271,29 @@ class MainActivity : FlutterActivity() {
                 started = true
                 Handler(Looper.getMainLooper()).postDelayed({
                     try {
-                        val widthSpec = View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY)
-                        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-                        view.measure(widthSpec, heightSpec)
-                        val heightPx = view.measuredHeight.coerceAtLeast(300)
-                        view.layout(0, 0, widthPx, heightPx)
-                        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+                        val contentH = (view.contentHeight * density).toInt()
+                        val minH = (renderW * 1.1f).toInt()
+                        val renderH = (contentH + (12 * density).toInt()).coerceAtLeast(minH)
+                        view.measure(
+                            View.MeasureSpec.makeMeasureSpec(renderW, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(renderH, View.MeasureSpec.EXACTLY)
+                        )
+                        view.layout(0, 0, renderW, renderH)
+
+                        val maxOutW = 1240
+                        val scale = if (renderW > maxOutW) maxOutW.toFloat() / renderW.toFloat() else 1f
+                        val outW = (renderW * scale).toInt()
+                        val outH = (renderH * scale).toInt().coerceAtLeast(300)
+
+                        val bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
                         val canvas = Canvas(bitmap)
                         canvas.drawColor(Color.WHITE)
+                        canvas.scale(scale, scale)
                         view.draw(canvas)
 
                         val dir = File(cacheDir, "invoices").apply { mkdirs() }
-                        val outFile = File(dir, "yash_stores_invoice.png")
+                        val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                        val outFile = File(dir, safeName)
                         FileOutputStream(outFile).use { stream ->
                             bitmap.compress(Bitmap.CompressFormat.PNG, 95, stream)
                         }
@@ -266,17 +304,32 @@ class MainActivity : FlutterActivity() {
                             "${packageName}.fileprovider",
                             outFile
                         )
+                        val waPkg = if (preferWhatsApp) findWhatsAppPackage() else null
+                        val waPhone = normalizeIndianPhone(phone)
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "image/png"
                             putExtra(Intent.EXTRA_STREAM, uri)
+                            if (!captionText.isNullOrBlank()) {
+                                putExtra(Intent.EXTRA_TEXT, captionText)
+                            }
+                            if (waPkg != null) {
+                                setPackage(waPkg)
+                                if (waPhone.length >= 12) {
+                                    putExtra("jid", "$waPhone@s.whatsapp.net")
+                                }
+                            }
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
-                        startActivity(Intent.createChooser(send, "Share invoice image"))
+                        if (waPkg != null) {
+                            startActivity(send)
+                        } else {
+                            startActivity(Intent.createChooser(send, "Share invoice image"))
+                        }
                         result.success(null)
                     } catch (e: Exception) {
                         result.error("SHARE", "Could not generate invoice image", null)
                     }
-                }, 250)
+                }, 400)
             }
         }
         page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)

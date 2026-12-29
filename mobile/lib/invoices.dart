@@ -663,21 +663,22 @@ String premiumBillMessage(Json invoice, AppLang lang) {
       .map((e) {
         final l = e.value;
         final name = localizedProductName(l['name'].toString(), null, lang);
-        return '${e.key + 1}. *$name* — ${l['quantity']} ${l['unit']} × ₹${rupees(l['pricePaise'])} = *₹${rupees(l['amountPaise'])}*';
+        return '▫️ *${e.key + 1}. $name*\n'
+            '     ${l['quantity']} ${l['unit']}  ×  ₹${rupees(l['pricePaise'])}  =  *₹${rupees(l['amountPaise'])}*';
       })
-      .join('\n');
+      .join('\n\n');
   final footer = switch (lang) {
     AppLang.gu =>
-      '📄 આપનું રંગીન *A4 ટેક્સ/કેશ બિલ PDF* આ મેસેજ સાથે જોડેલ છે.\n'
-      'કોઈ પણ પૂછપરછ માટે અમારો સંપર્ક કરો. ફરી પધારજો! 🙏\n'
+      '🖼️ આપનું રંગીન *A4 બિલ* આ મેસેજ સાથે મોકલેલ છે.\n'
+      'કોઈ પણ પૂછપરછ અથવા નવા ઓર્ડર માટે અમને મેસેજ કરો. ફરી પધારજો! 🙏\n'
       '— *ટીમ યશ સ્ટોર્સ*',
     AppLang.hi =>
-      '📄 आपका रंगीन *A4 बिल PDF* इस मैसेज के साथ संलग्न है।\n'
-      'किसी भी सहायता के लिए संपर्क करें। फिर पधारें! 🙏\n'
+      '🖼️ आपका रंगीन *A4 बिल* इस मैसेज के साथ भेजा गया है।\n'
+      'किसी भी सहायता या नए ऑर्डर के लिए संपर्क करें। फिर पधारें! 🙏\n'
       '— *टीम यश स्टोर्स*',
     AppLang.en =>
-      '📄 Your colorful *A4 Invoice PDF* is attached with this message.\n'
-      'For any assistance or orders, feel free to reply here. Visit again! 🙏\n'
+      '🖼️ Your colorful *A4 Bill* is attached with this message.\n'
+      'For any assistance or repeat orders, feel free to reply here. Visit again! 🙏\n'
       '— *Team Yash Stores*',
   };
 
@@ -685,16 +686,17 @@ String premiumBillMessage(Json invoice, AppLang lang) {
     header,
     '',
     '━━━━━━━━━━━━━━━━━━━━',
-    '🧾 *${tr(lang, 'bill_no')}:* #${invoice['number']}   |   📅 $billDate',
-    if (d['sellerGstin'] != null) 'GSTIN: ${d['sellerGstin']}',
+    '🧾 *${tr(lang, 'bill_no')}:* #${invoice['number']}  |  📅 $billDate',
+    '👤 *${tr(lang, 'customer')}:* $custName',
+    if (d['sellerGstin'] != null) '🏢 GSTIN: ${d['sellerGstin']}',
     '━━━━━━━━━━━━━━━━━━━━',
     itemsBlock,
     '━━━━━━━━━━━━━━━━━━━━',
     '${tr(lang, 'subtotal')}: ₹${rupees(d['subtotalPaise'])}',
     if (discountPaise > 0) '${tr(lang, 'discount')}: -₹${rupees(discountPaise)} 🎉',
-    '*${tr(lang, 'net_payable')}: ₹${rupees(totalPaise)}*',
+    '*💰 ${tr(lang, 'net_payable')}: ₹${rupees(totalPaise)}*',
     '${tr(lang, 'amount_paid')}: ₹${rupees(paidPaise)}',
-    if (duePaise > 0) '*${tr(lang, 'balance_due')}: ₹${rupees(duePaise)}*',
+    if (duePaise > 0) '⚠️ *${tr(lang, 'balance_due')}: ₹${rupees(duePaise)}*',
     '✅ *${tr(lang, 'status_prefix')}:* $statusText',
     '━━━━━━━━━━━━━━━━━━━━',
     footer,
@@ -1601,6 +1603,31 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
     );
   }
 
+  Future<void> _sendWhatsAppBill() async {
+    final target = localizedInvoice;
+    final existingPhone = (target['details']?['customer']?['phone'])?.toString().trim();
+    String? phone = existingPhone;
+    if (phone == null || phone.isEmpty) {
+      phone = await _askPhone(existingPhone, billLang);
+      if (phone == null) return;
+    }
+    try {
+      const channel = MethodChannel('yash_stores/invoices');
+      await channel.invokeMethod('sendWhatsAppBill', {
+        'html': invoiceHtml(target),
+        'text': premiumBillMessage(target, billLang),
+        'phone': phone,
+        'fileName': 'Yash_Stores_Bill_${target['number']}.png',
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Could not open WhatsApp.')));
+      }
+    }
+  }
+
   Future<void> _sendWhatsAppPdf() async {
     final target = localizedInvoice;
     final existingPhone = (target['details']?['customer']?['phone'])?.toString().trim();
@@ -1862,14 +1889,14 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
               backgroundColor: const Color(0xFF1B5E20),
               foregroundColor: Colors.white,
             ),
-            onPressed: _sendWhatsAppPdf,
-            icon: const Icon(Icons.picture_as_pdf_outlined),
+            onPressed: _sendWhatsAppBill,
+            icon: const Icon(Icons.send_outlined),
             label: Text(
               billLang == AppLang.gu
-                  ? 'WhatsApp પર A4 બિલ PDF + મેસેજ મોકલો'
+                  ? 'WhatsApp પર રંગીન બિલ + મેસેજ મોકલો'
                   : billLang == AppLang.hi
-                  ? 'WhatsApp पर A4 बिल PDF + मैसेज भेजें'
-                  : 'Send A4 Bill PDF + Msg on WhatsApp',
+                  ? 'WhatsApp पर रंगीन बिल + मैसेज भेजें'
+                  : 'Send Bill Image + Msg on WhatsApp',
             ),
           ),
           const SizedBox(height: 8),
@@ -1877,9 +1904,17 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
+                  onPressed: _sendWhatsAppPdf,
+                  icon: const Icon(Icons.picture_as_pdf_outlined),
+                  label: const Text('A4 PDF'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
                   onPressed: _sendWhatsAppText,
                   icon: const Icon(Icons.chat_outlined),
-                  label: const Text('WhatsApp Text'),
+                  label: const Text('Text'),
                 ),
               ),
               const SizedBox(width: 8),
