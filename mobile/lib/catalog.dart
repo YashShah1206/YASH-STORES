@@ -1,6 +1,7 @@
 import 'brand.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'api.dart';
@@ -431,6 +432,76 @@ class _PaginationBar extends StatelessWidget {
   }
 }
 
+// In-memory HD photo cache so full 1200×1200 product images load once and render crystal clear.
+final _hdPhotoCache = <String, Uint8List>{};
+
+class _HdProductPhoto extends ConsumerStatefulWidget {
+  const _HdProductPhoto({
+    required this.productId,
+    required this.photoId,
+    required this.thumbBase64,
+  });
+  final String productId;
+  final String photoId;
+  final String thumbBase64;
+  @override
+  ConsumerState<_HdProductPhoto> createState() => _HdProductPhotoState();
+}
+
+class _HdProductPhotoState extends ConsumerState<_HdProductPhoto> {
+  Uint8List? _hdBytes;
+  late Uint8List _thumbBytes = base64Decode(widget.thumbBase64);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_HdProductPhoto old) {
+    super.didUpdateWidget(old);
+    if (old.photoId != widget.photoId) {
+      _thumbBytes = base64Decode(widget.thumbBase64);
+      _hdBytes = null;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final key = '${widget.productId}:${widget.photoId}';
+    final cached = _hdPhotoCache[key];
+    if (cached != null) {
+      if (mounted) setState(() => _hdBytes = cached);
+      return;
+    }
+    try {
+      final bytes = await ref.read(apiProvider).photo(widget.productId, widget.photoId);
+      if (bytes.isNotEmpty) {
+        if (_hdPhotoCache.length > 150) _hdPhotoCache.remove(_hdPhotoCache.keys.first);
+        _hdPhotoCache[key] = bytes;
+        if (mounted) setState(() => _hdBytes = bytes);
+      }
+    } catch (_) {
+      // Keep thumbnail fallback silently on transient offline errors.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Colors.white,
+    child: Padding(
+      padding: const EdgeInsets.all(6),
+      child: Image.memory(
+        _hdBytes ?? _thumbBytes,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        gaplessPlayback: true,
+      ),
+    ),
+  );
+}
+
 class ProductCard extends ConsumerWidget {
   const ProductCard(
     this.item, {
@@ -479,17 +550,10 @@ class ProductCard extends ConsumerWidget {
                             color: colors.onSurfaceVariant.withValues(alpha: .55),
                           ),
                         )
-                      : ColoredBox(
-                          color: Colors.white,
-                          child: Padding(
-                            padding: const EdgeInsets.all(6),
-                            child: Image.memory(
-                              base64Decode(item.photos.first['thumb']),
-                              fit: BoxFit.contain,
-                              filterQuality: FilterQuality.high,
-                              gaplessPlayback: true,
-                            ),
-                          ),
+                      : _HdProductPhoto(
+                          productId: item.id,
+                          photoId: item.photos.first['id'].toString(),
+                          thumbBase64: item.photos.first['thumb'].toString(),
                         ),
                   Positioned(
                     left: 8,
