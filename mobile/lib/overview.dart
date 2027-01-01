@@ -370,6 +370,55 @@ class SettingsScreen extends ConsumerWidget {
         ]),
         SectionLabel(t('preferences_group')),
         TileGroup([
+          ListTile(
+            leading: const TileIcon(Icons.email_outlined, size: 36),
+            title: const Text('Recovery email'),
+            subtitle: Text(user.email ?? 'Tap to add email for OTP password reset'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () async {
+              final ctrl = TextEditingController(text: user.email ?? '');
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Recovery email'),
+                  content: TextField(
+                    controller: ctrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'Email address',
+                      hintText: 'you@gmail.com',
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('Save'),
+                    ),
+                  ],
+                ),
+              );
+              if (ok == true && ctrl.text.trim().isNotEmpty && context.mounted) {
+                try {
+                  await ref.read(apiProvider).updateEmail(ctrl.text);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Recovery email saved.')),
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(errorText(e))),
+                    );
+                  }
+                }
+              }
+            },
+          ),
           action(
             'upi_settings',
             Icons.qr_code_2_rounded,

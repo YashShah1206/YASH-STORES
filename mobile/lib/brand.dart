@@ -34,16 +34,19 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
 
 final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
 
-const ink = Color(0xFF1C1C1C);
+const ink = Color(0xFF0F172A);
 const jade = Color(0xFF0C831F);
-const brass = Color(0xFFF8CB46);
+const brass = Color(0xFFF2B705);
 const seaGlass = Color(0xFF53C265);
+const brandDeep = Color(0xFF091E38);
+const brandTeal = Color(0xFF005D69);
+const brandMint = Color(0xFF1FC7B5);
 
 ThemeData storeTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final surface = dark ? const Color(0xff1A1F1C) : Colors.white;
-  final bg = dark ? const Color(0xff101412) : const Color(0xffF4F6F8);
-  final line = dark ? const Color(0xff2B342E) : const Color(0xffE5E9EC);
+  final surface = dark ? const Color(0xFF161C22) : Colors.white;
+  final bg = dark ? const Color(0xFF0D1117) : const Color(0xFFF5F7FA);
+  final line = dark ? const Color(0xFF28313A) : const Color(0xFFE6EBF0);
   final accent = dark ? seaGlass : jade;
   final colors = ColorScheme.fromSeed(seedColor: jade, brightness: brightness).copyWith(
     primary: accent,
@@ -52,14 +55,14 @@ ThemeData storeTheme(Brightness brightness) {
     onSecondary: ink,
     surface: surface,
     surfaceContainerLow: surface,
-    onSurface: dark ? const Color(0xffF2F5F3) : ink,
-    onSurfaceVariant: dark ? const Color(0xffA9B5AE) : const Color(0xff666666),
-    primaryContainer: dark ? const Color(0xff183D1F) : const Color(0xffE6F5E8),
+    onSurface: dark ? const Color(0xFFF1F5F9) : ink,
+    onSurfaceVariant: dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+    primaryContainer: dark ? const Color(0xFF14351C) : const Color(0xFFE6F4EA),
     onPrimaryContainer: dark ? seaGlass : jade,
     outlineVariant: line,
-    secondaryContainer: dark ? const Color(0xff423613) : const Color(0xffFFF6D6),
+    secondaryContainer: dark ? const Color(0xFF3A2F0F) : const Color(0xFFFEF6DC),
     onSecondaryContainer: dark ? brass : ink,
-    tertiary: dark ? brass : const Color(0xffB26A00),
+    tertiary: dark ? brass : const Color(0xFFB45309),
   );
   final base = ThemeData(useMaterial3: true, colorScheme: colors);
   final type = base.textTheme;
@@ -91,20 +94,22 @@ ThemeData storeTheme(Brightness brightness) {
       bodySmall: type.bodySmall!.copyWith(color: colors.onSurfaceVariant),
     ),
     appBarTheme: AppBarThemeData(
-      backgroundColor: dark ? const Color(0xFF1A1F1C) : brass,
-      foregroundColor: dark ? Colors.white : ink,
+      backgroundColor: surface,
+      foregroundColor: colors.onSurface,
       surfaceTintColor: Colors.transparent,
-      scrolledUnderElevation: 0,
+      scrolledUnderElevation: 1,
+      shadowColor: Colors.black.withValues(alpha: dark ? .4 : .06),
       centerTitle: false,
       toolbarHeight: 62,
+      shape: Border(bottom: BorderSide(color: line)),
       titleTextStyle: TextStyle(
         fontFamily: 'Roboto',
-        color: dark ? Colors.white : ink,
-        fontWeight: FontWeight.w900,
+        color: colors.onSurface,
+        fontWeight: FontWeight.w800,
         fontSize: 20,
-        letterSpacing: -.4,
+        letterSpacing: -.45,
       ),
-      actionsIconTheme: IconThemeData(color: dark ? brass : ink, size: 23),
+      actionsIconTheme: IconThemeData(color: colors.onSurface, size: 22),
     ),
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
@@ -355,7 +360,8 @@ class StorePanel extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xff1B241D), Color(0xff0C831F)],
+          colors: [brandDeep, Color(0xFF0D3356), brandTeal],
+          stops: [0.0, 0.55, 1.0],
         ),
       ),
       child: InkWell(
@@ -368,7 +374,7 @@ class StorePanel extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [Color(0xEE18211A), Color(0xCC0D5A1C), Color(0x100C831F)],
+                      colors: [Color(0xEE091E38), Color(0xC80D3356), Color(0x10005D69)],
                       stops: [0, .5, .88],
                     ),
                   ),

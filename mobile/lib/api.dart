@@ -115,6 +115,32 @@ class StoreApi extends ChangeNotifier {
     }
   }
 
+  Future<void> updateEmail(String email) async {
+    final data = await _request('PATCH', '/auth/email', body: {'email': email.trim()});
+    user = Member(data as Json);
+    notifyListeners();
+  }
+
+  Future<String> forgotPassword(String identifier) async {
+    final res = await _http.post<Json>(
+      '/auth/forgot-password',
+      data: {'identifier': identifier.trim()},
+    );
+    return res.data?['message']?.toString() ?? 'OTP sent if the account has an email.';
+  }
+
+  Future<String> resetPassword(String identifier, String otp, String newPassword) async {
+    final res = await _http.post<Json>(
+      '/auth/reset-password',
+      data: {
+        'identifier': identifier.trim(),
+        'otp': otp.trim(),
+        'newPassword': newPassword,
+      },
+    );
+    return res.data?['message']?.toString() ?? 'Password reset. Please sign in.';
+  }
+
   Future<dynamic> _request(
     String method,
     String path, {

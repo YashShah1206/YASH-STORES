@@ -70,10 +70,12 @@ class Member {
     : id = data['id'],
       name = data['displayName'],
       username = data['username'],
+      email = data['email'],
       role = data['role'],
       active = data['active'],
       version = data['version'];
   final String id, name, username, role;
+  final String? email;
   final bool active;
   final int version;
   bool get owner => role == 'OWNER';

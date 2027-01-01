@@ -111,155 +111,485 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     final lang = ref.watch(langProvider);
     String t(String key) => tr(lang, key);
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 430),
-              child: AutofillGroup(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    StorePanel(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            // Flagship full-width hero header matching Kamlesh Stores brand identity
+            Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [brandDeep, Color(0xFF0D3356), brandTeal],
+                  stops: [0.0, 0.55, 1.0],
+                ),
+                border: Border(bottom: BorderSide(color: brandMint, width: 3)),
+              ),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 16, 22, 52),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Row(
-                            children: [
-                              const StoreMark(size: 60),
-                              const Spacer(),
-                              PopupMenuButton<AppLang>(
-                                tooltip: t('language'),
-                                initialValue: lang,
-                                onSelected: ref.read(langProvider.notifier).setLang,
-                                itemBuilder: (_) => [
-                                  for (final l in AppLang.values)
-                                    PopupMenuItem(value: l, child: Text(l.nativeName)),
-                                ],
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 14),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.language_rounded,
-                                        size: 18,
-                                        color: Colors.white,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        lang.nativeName,
-                                        style: const TextStyle(color: Colors.white),
-                                      ),
-                                      const Icon(Icons.arrow_drop_down, color: Colors.white),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 32),
-                          Text(
-                            t('app_name'),
-                            style: theme.textTheme.headlineMedium!.copyWith(
-                              color: Colors.white,
-                              shadows: const [Shadow(color: ink, blurRadius: 8)],
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: .10),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: Colors.white.withValues(alpha: .18)),
                             ),
+                            child: const StoreMark(size: 46),
                           ),
-                          const SizedBox(height: 5),
-                          Text(
-                            t('store_type'),
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: brass,
-                              letterSpacing: .5,
+                          const Spacer(),
+                          PopupMenuButton<AppLang>(
+                            tooltip: t('language'),
+                            initialValue: lang,
+                            onSelected: ref.read(langProvider.notifier).setLang,
+                            itemBuilder: (_) => [
+                              for (final l in AppLang.values)
+                                PopupMenuItem(value: l, child: Text(l.nativeName)),
+                            ],
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: .12),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: Colors.white.withValues(alpha: .22)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.language_rounded, size: 16, color: Colors.white),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    lang.nativeName,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    size: 16,
+                                    color: Colors.white,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
                       ),
+                      const SizedBox(height: 24),
+                      Text(
+                        t('app_name'),
+                        style: theme.textTheme.headlineLarge?.copyWith(
+                          color: Colors.white,
+                          fontSize: 30,
+                          letterSpacing: -.6,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        t('store_type'),
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF9CF5E6),
+                          letterSpacing: .4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // Elevated overlapping sign-in card
+            Transform.translate(
+              offset: const Offset(0, -28),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: colors.outlineVariant),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: dark ? .35 : .07),
+                          blurRadius: 24,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 26),
-                    Text(t('welcome'), style: theme.textTheme.headlineSmall),
-                    const SizedBox(height: 5),
-                    Text(
-                      t('login_hint'),
-                      style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 22),
-                    TextField(
-                      controller: username,
-                      autocorrect: false,
-                      autofillHints: const [AutofillHints.username],
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: t('username_label'),
-                        prefixIcon: const Icon(Icons.person_outline_rounded),
+                    child: AutofillGroup(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(t('welcome'), style: theme.textTheme.headlineSmall),
+                          const SizedBox(height: 4),
+                          Text(
+                            t('login_hint'),
+                            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13.5),
+                          ),
+                          const SizedBox(height: 22),
+                          TextField(
+                            controller: username,
+                            autocorrect: false,
+                            autofillHints: const [AutofillHints.username],
+                            textInputAction: TextInputAction.next,
+                            decoration: InputDecoration(
+                              labelText: t('username_label'),
+                              prefixIcon: const Icon(Icons.person_outline_rounded),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: password,
+                            obscureText: obscure,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            autofillHints: const [AutofillHints.password],
+                            onSubmitted: (_) => login(),
+                            decoration: InputDecoration(
+                              labelText: t('password_label'),
+                              prefixIcon: const Icon(Icons.lock_outline_rounded),
+                              suffixIcon: IconButton(
+                                tooltip: t(obscure ? 'show_password' : 'hide_password'),
+                                onPressed: () => setState(() => obscure = !obscure),
+                                icon: Icon(
+                                  obscure
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: busy
+                                  ? null
+                                  : () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => ForgotPasswordScreen(
+                                          initialIdentifier: username.text.trim(),
+                                        ),
+                                      ),
+                                    ),
+                              child: const Text(
+                                'Forgot password?',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ),
+                          if (error != null)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.all(11),
+                              decoration: BoxDecoration(
+                                color: colors.errorContainer.withValues(alpha: .55),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                error!,
+                                style: TextStyle(
+                                  color: colors.error,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 4),
+                          FilledButton(
+                            onPressed: busy ? null : login,
+                            child: busy
+                                ? const SizedBox.square(
+                                    dimension: 21,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(t('login_action')),
+                                      const SizedBox(width: 8),
+                                      const Icon(Icons.arrow_forward_rounded, size: 19),
+                                    ],
+                                  ),
+                          ),
+                          const SizedBox(height: 12),
+                          if (editDevice)
+                            TextField(
+                              controller: device,
+                              decoration: InputDecoration(
+                                labelText: t('device_label'),
+                                prefixIcon: const Icon(Icons.smartphone_rounded),
+                              ),
+                              onSubmitted: (_) => login(),
+                            )
+                          else
+                            Center(
+                              child: TextButton.icon(
+                                onPressed: () => setState(() => editDevice = true),
+                                icon: const Icon(Icons.smartphone_rounded, size: 16),
+                                label: Text(
+                                  '${t('device_label')}  ·  ${device.text}',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: colors.onSurfaceVariant,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.verified_user_outlined, size: 15, color: colors.onSurfaceVariant),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Encrypted cloud sync · Shared shop data',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ForgotPasswordScreen extends ConsumerStatefulWidget {
+  const ForgotPasswordScreen({super.key, this.initialIdentifier = ''});
+  final String initialIdentifier;
+  @override
+  ConsumerState<ForgotPasswordScreen> createState() => _ForgotPasswordState();
+}
+
+class _ForgotPasswordState extends ConsumerState<ForgotPasswordScreen> {
+  late final identifier = TextEditingController(text: widget.initialIdentifier);
+  final otp = TextEditingController();
+  final newPassword = TextEditingController();
+  final confirm = TextEditingController();
+  bool otpSent = false;
+  bool busy = false;
+  bool obscure = true;
+  String? error;
+  String? info;
+
+  @override
+  void dispose() {
+    identifier.dispose();
+    otp.dispose();
+    newPassword.dispose();
+    confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> sendOtp() async {
+    final id = identifier.text.trim();
+    if (id.isEmpty) {
+      setState(() => error = 'Enter your username or registered email.');
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+      info = null;
+    });
+    try {
+      final msg = await ref.read(apiProvider).forgotPassword(id);
+      if (mounted) {
+        setState(() {
+          otpSent = true;
+          info = msg;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = errorText(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> reset() async {
+    final code = otp.text.trim();
+    final pass = newPassword.text;
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+      setState(() => error = 'Enter the 6-digit OTP from your email.');
+      return;
+    }
+    if (pass.length < 12 || pass.length > 128) {
+      setState(() => error = 'New password must be 12–128 characters.');
+      return;
+    }
+    if (pass != confirm.text) {
+      setState(() => error = 'Passwords do not match.');
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final msg = await ref.read(apiProvider).resetPassword(identifier.text, code, pass);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = errorText(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Reset password')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Icon(
+                      otpSent ? Icons.mark_email_read_outlined : Icons.lock_reset_rounded,
+                      size: 46,
+                      color: colors.primary,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      otpSent ? 'Enter OTP & new password' : 'Recover via email OTP',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      otpSent
+                          ? 'Check your registered email inbox (and spam folder) for the 6-digit OTP.'
+                          : 'Enter your username or recovery email. We will send a 6-digit OTP to your email.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
+                    ),
+                    const SizedBox(height: 20),
                     TextField(
-                      controller: password,
-                      obscureText: obscure,
+                      controller: identifier,
+                      enabled: !otpSent && !busy,
                       autocorrect: false,
-                      enableSuggestions: false,
-                      autofillHints: const [AutofillHints.password],
-                      onSubmitted: (_) => login(),
-                      decoration: InputDecoration(
-                        labelText: t('password_label'),
-                        prefixIcon: const Icon(Icons.lock_outline_rounded),
-                        suffixIcon: IconButton(
-                          tooltip: t(obscure ? 'show_password' : 'hide_password'),
-                          onPressed: () => setState(() => obscure = !obscure),
-                          icon: Icon(
-                            obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(
+                        labelText: 'Username or email',
+                        prefixIcon: Icon(Icons.alternate_email_rounded),
+                      ),
+                    ),
+                    if (otpSent) ...[
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: otp,
+                        keyboardType: TextInputType.number,
+                        maxLength: 6,
+                        decoration: const InputDecoration(
+                          labelText: '6-digit OTP',
+                          counterText: '',
+                          prefixIcon: Icon(Icons.pin_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: newPassword,
+                        obscureText: obscure,
+                        decoration: InputDecoration(
+                          labelText: 'New password (12+ characters)',
+                          prefixIcon: const Icon(Icons.lock_outline_rounded),
+                          suffixIcon: IconButton(
+                            onPressed: () => setState(() => obscure = !obscure),
+                            icon: Icon(
+                              obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: confirm,
+                        obscureText: obscure,
+                        decoration: const InputDecoration(
+                          labelText: 'Confirm new password',
+                          prefixIcon: Icon(Icons.check_circle_outline_rounded),
+                        ),
+                      ),
+                    ],
+                    if (info != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          info!,
+                          style: TextStyle(color: colors.primary, fontWeight: FontWeight.w600),
+                        ),
+                      ),
                     if (error != null)
                       Padding(
-                        padding: const EdgeInsets.only(top: 14),
-                        child: Text(error!, style: TextStyle(color: theme.colorScheme.error)),
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          error!,
+                          style: TextStyle(color: colors.error, fontWeight: FontWeight.w600),
+                        ),
                       ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 18),
                     FilledButton(
-                      onPressed: busy ? null : login,
+                      onPressed: busy ? null : (otpSent ? reset : sendOtp),
                       child: busy
                           ? const SizedBox.square(
-                              dimension: 21,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              dimension: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                             )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(t('login_action')),
-                                const SizedBox(width: 10),
-                                const Icon(Icons.arrow_forward_rounded, size: 19),
-                              ],
-                            ),
+                          : Text(otpSent ? 'Reset password' : 'Send OTP'),
                     ),
-                    const SizedBox(height: 10),
-                    if (editDevice)
-                      TextField(
-                        controller: device,
-                        decoration: InputDecoration(
-                          labelText: t('device_label'),
-                          prefixIcon: const Icon(Icons.smartphone_rounded),
-                        ),
-                        onSubmitted: (_) => login(),
-                      )
-                    else
-                      TextButton.icon(
-                        onPressed: () => setState(() => editDevice = true),
-                        icon: const Icon(Icons.smartphone_rounded, size: 17),
-                        label: Text(
-                          '${t('device_label')}  ·  ${device.text}',
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                    if (otpSent)
+                      TextButton(
+                        onPressed: busy ? null : sendOtp,
+                        child: const Text('Resend OTP'),
                       ),
                   ],
                 ),

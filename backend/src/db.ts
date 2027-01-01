@@ -43,6 +43,7 @@ export const profile = {
   id: true,
   displayName: true,
   username: true,
+  email: true,
   role: true,
   active: true,
   version: true,
