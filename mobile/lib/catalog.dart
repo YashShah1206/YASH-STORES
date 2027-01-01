@@ -1,5 +1,6 @@
 import 'brand.dart';
 import 'dart:async';
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'api.dart';
@@ -163,31 +164,55 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
                 ],
               ),
             ),
+          if (categories.isNotEmpty)
+            SizedBox(
+              height: 46,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(tr(lang, 'all')),
+                      selected: category == null,
+                      onSelected: (_) => setState(() {
+                        category = null;
+                        offset = 0;
+                      }),
+                    ),
+                  ),
+                  for (final c in categories)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(c.name),
+                        selected: category == c.id,
+                        onSelected: (_) => setState(() {
+                          category = category == c.id ? null : c.id;
+                          offset = 0;
+                        }),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.fromLTRB(16, 0, 8, 2),
             child: Row(
               children: [
                 Expanded(
-                  child: DropdownButton<String>(
-                    value: categories.any((c) => c.id == category) ? category : '',
-                    isExpanded: true,
-                    underline: const SizedBox.shrink(),
-                    items: [
-                      DropdownMenuItem(value: '', child: Text(tr(lang, 'all_categories'))),
-                      for (final c in categories)
-                        DropdownMenuItem(
-                          value: c.id,
-                          child: Text(c.label(categories), overflow: TextOverflow.ellipsis),
-                        ),
-                    ],
-                    onChanged: (v) => setState(() {
-                      category = v == '' ? null : v;
-                      offset = 0;
-                    }),
+                  child: results.maybeWhen(
+                    data: (d) => Text(
+                      '${d.total} ${d.total == 1 ? 'product' : 'products'}',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    orElse: () => const SizedBox.shrink(),
                   ),
                 ),
-                if (!inventory && widget.select == null) ...[
-                  const SizedBox(width: 10),
+                if (!inventory && widget.select == null)
                   DropdownButton<String>(
                     value: status,
                     underline: const SizedBox.shrink(),
@@ -201,15 +226,13 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
                       offset = 0;
                     }),
                   ),
-                ],
                 IconButton(
                   tooltip: 'Refresh',
                   onPressed: () {
                     ref.invalidate(productsProvider(filter));
                     ref.invalidate(categoriesProvider);
-                    setState(() => category = null);
                   },
-                  icon: const Icon(Icons.refresh),
+                  icon: const Icon(Icons.refresh_rounded),
                 ),
               ],
             ),
@@ -276,44 +299,53 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
                 }
                 return RefreshIndicator(
                   onRefresh: () => ref.refresh(productsProvider(filter).future),
-                  child: GridView.builder(
-                    key: ValueKey(filter),
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 10,
-                      mainAxisSpacing: 10,
-                      childAspectRatio: 0.72,
-                    ),
-                    itemCount: data.items.length + (offset > 0 || offset + data.items.length < data.total ? 1 : 0),
-                    itemBuilder: (ctx, i) {
-                      if (i == data.items.length) {
-                        return Card(
-                          margin: EdgeInsets.zero,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (offset > 0)
-                                TextButton(
-                                  onPressed: () => setState(() => offset -= 30),
-                                  child: const Text('Previous'),
-                                ),
-                              if (offset + data.items.length < data.total)
-                                TextButton(
-                                  onPressed: () => setState(() => offset += 30),
-                                  child: const Text('Next 30'),
-                                ),
-                            ],
-                          ),
-                        );
-                      }
-                      final item = data.items[i];
-                      return ProductCard(
-                        item,
-                        onTap: () => open(item),
-                        inventory: inventory,
-                        selecting: widget.select != null,
+                  child: LayoutBuilder(
+                    builder: (ctx, constraints) {
+                      final w = constraints.maxWidth;
+                      final cols = w >= 900 ? 4 : w >= 620 ? 3 : 2;
+                      return GridView.builder(
+                        key: ValueKey(filter),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(12, 6, 12, 100),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: cols,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 12,
+                          mainAxisExtent: 268,
+                        ),
+                        itemCount: data.items.length +
+                            (offset > 0 || offset + data.items.length < data.total ? 1 : 0),
+                        itemBuilder: (ctx, i) {
+                          if (i == data.items.length) {
+                            return Card(
+                              margin: EdgeInsets.zero,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (offset > 0)
+                                    TextButton.icon(
+                                      onPressed: () => setState(() => offset -= 30),
+                                      icon: const Icon(Icons.chevron_left),
+                                      label: const Text('Previous'),
+                                    ),
+                                  if (offset + data.items.length < data.total)
+                                    TextButton.icon(
+                                      onPressed: () => setState(() => offset += 30),
+                                      icon: const Icon(Icons.chevron_right),
+                                      label: const Text('Next 30'),
+                                    ),
+                                ],
+                              ),
+                            );
+                          }
+                          final item = data.items[i];
+                          return ProductCard(
+                            item,
+                            onTap: () => open(item),
+                            inventory: inventory,
+                            selecting: widget.select != null,
+                          );
+                        },
                       );
                     },
                   ),
@@ -343,6 +375,7 @@ class ProductCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(langProvider);
     final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final low = item.stock <= item.minimum;
     final out = item.stock == 0;
     final tone = out
@@ -350,34 +383,49 @@ class ProductCard extends ConsumerWidget {
         : low
         ? colors.tertiary
         : colors.primary;
-    final theme = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme;
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Blinkit-style product image box with stock pill overlay
-              Stack(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Full-width big Blinkit-style product image
+            SizedBox(
+              height: 128,
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  Center(child: ProductIcon(item, size: 84)),
+                  item.photos.isEmpty
+                      ? ColoredBox(
+                          color: dark ? const Color(0xFF232C26) : const Color(0xFFF2F5F3),
+                          child: Icon(
+                            Icons.inventory_2_outlined,
+                            size: 46,
+                            color: colors.onSurfaceVariant.withValues(alpha: .55),
+                          ),
+                        )
+                      : Image.memory(
+                          base64Decode(item.photos.first['thumb']),
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                        ),
                   Positioned(
-                    left: 0,
-                    top: 0,
+                    left: 8,
+                    top: 8,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: tone.withValues(alpha: .14),
-                        borderRadius: BorderRadius.circular(6),
+                        color: dark ? const Color(0xE61A1F1C) : Colors.white.withValues(alpha: .94),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: tone.withValues(alpha: .45)),
                       ),
                       child: Text(
-                        out ? 'OUT' : '${item.stock} ${item.baseUnit}',
+                        out ? 'OUT OF STOCK' : '${item.stock} ${item.baseUnit}',
                         style: TextStyle(
-                          fontSize: 9.5,
+                          fontSize: 10,
                           fontWeight: FontWeight.w800,
                           color: tone,
                         ),
@@ -386,59 +434,84 @@ class ProductCard extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                localizedProductName(item.name, item.aliases, lang),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.titleSmall?.copyWith(fontWeight: FontWeight.w700, height: 1.2),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                [item.baseUnit, ?item.brand].join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.bodySmall?.copyWith(fontSize: 11),
-              ),
-              const Spacer(),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Text(
-                      inventory ? 'Min ${item.minimum}' : '₹${rupees(item.wholesale)}',
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      localizedProductName(item.name, item.aliases, lang),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall?.copyWith(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      [item.baseUnit, ?item.brand, if (!item.active) 'Archived'].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: colors.onSurface,
-                      ),
+                      style: text.bodySmall?.copyWith(fontSize: 11.5),
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: out ? Colors.grey.shade100 : colors.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: out ? Colors.grey.shade400 : colors.primary,
-                        width: 1.2,
-                      ),
+                    const Spacer(),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                inventory ? 'Min ${item.minimum}' : '₹${rupees(item.wholesale)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.titleMedium?.copyWith(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w900,
+                                  color: colors.onSurface,
+                                ),
+                              ),
+                              if (!inventory)
+                                Text(
+                                  '/ ${item.baseUnit}',
+                                  style: text.bodySmall?.copyWith(fontSize: 10.5),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: out ? colors.surfaceContainerHighest : colors.primaryContainer,
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: out ? colors.outlineVariant : colors.primary,
+                              width: 1.4,
+                            ),
+                          ),
+                          child: Text(
+                            selecting ? 'ADD' : (inventory ? 'EDIT' : 'OPEN'),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w900,
+                              color: out ? colors.onSurfaceVariant : colors.primary,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    child: Text(
-                      selecting ? 'ADD' : (inventory ? 'EDIT' : 'VIEW'),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        color: out ? Colors.grey.shade600 : colors.primary,
-                        letterSpacing: 0.3,
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

@@ -45,6 +45,7 @@ class StoreApp extends ConsumerWidget {
     debugShowCheckedModeBanner: false,
     theme: storeTheme(Brightness.light),
     darkTheme: storeTheme(Brightness.dark),
+    themeMode: ref.watch(themeModeProvider),
     routerConfig: ref.watch(routerProvider),
   );
 }

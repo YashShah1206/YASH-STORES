@@ -1,4 +1,38 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
+
+class ThemeModeNotifier extends Notifier<ThemeMode> {
+  static const _storage = FlutterSecureStorage();
+  static const _key = 'app_theme_mode_v1';
+
+  @override
+  ThemeMode build() {
+    _load();
+    return ThemeMode.light;
+  }
+
+  Future<void> _load() async {
+    final saved = await _storage.read(key: _key);
+    state = switch (saved) {
+      'dark' => ThemeMode.dark,
+      'system' => ThemeMode.system,
+      _ => ThemeMode.light,
+    };
+  }
+
+  Future<void> setMode(ThemeMode mode) async {
+    state = mode;
+    final val = switch (mode) {
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+      ThemeMode.light => 'light',
+    };
+    await _storage.write(key: _key, value: val);
+  }
+}
+
+final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
 
 const ink = Color(0xFF1C1C1C);
 const jade = Color(0xFF0C831F);

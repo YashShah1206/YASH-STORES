@@ -396,6 +396,46 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ),
+          ListTile(
+            leading: const TileIcon(Icons.dark_mode_outlined, size: 36),
+            title: const Text('Appearance'),
+            trailing: Text(
+              switch (ref.watch(themeModeProvider)) {
+                ThemeMode.dark => 'Dark',
+                ThemeMode.system => 'Auto',
+                ThemeMode.light => 'Light',
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<ThemeMode>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                    value: ThemeMode.light,
+                    icon: Icon(Icons.light_mode_outlined, size: 17),
+                    label: Text('Light'),
+                  ),
+                  ButtonSegment(
+                    value: ThemeMode.dark,
+                    icon: Icon(Icons.dark_mode_outlined, size: 17),
+                    label: Text('Dark'),
+                  ),
+                  ButtonSegment(
+                    value: ThemeMode.system,
+                    icon: Icon(Icons.brightness_auto_outlined, size: 17),
+                    label: Text('Auto'),
+                  ),
+                ],
+                selected: {ref.watch(themeModeProvider)},
+                onSelectionChanged: (value) =>
+                    ref.read(themeModeProvider.notifier).setMode(value.first),
+              ),
+            ),
+          ),
         ]),
         SectionLabel(t('transactions_group')),
         TileGroup([
