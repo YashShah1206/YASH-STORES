@@ -1,4 +1,6 @@
 import 'brand.dart';
+import 'l10n.dart';
+import 'bill_language.dart';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -509,7 +511,7 @@ class _NewPurchaseState extends ConsumerState<NewPurchaseScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: Text(p.name),
+          title: Text(localizedProductName(p.name, p.aliases, ref.read(langProvider))),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -564,6 +566,7 @@ class _NewPurchaseState extends ConsumerState<NewPurchaseScreen> {
       lines.add({
         'productId': p.id,
         'name': p.name,
+        'aliases': p.aliases,
         'unit': unit,
         'quantity': q,
         'unitPricePaise': pr,
@@ -622,6 +625,7 @@ class _NewPurchaseState extends ConsumerState<NewPurchaseScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final b = BillLanguage(ref.watch(langProvider));
     return Scaffold(
       appBar: AppBar(title: const Text('New purchase')),
       body: ListView(
@@ -660,8 +664,10 @@ class _NewPurchaseState extends ConsumerState<NewPurchaseScreen> {
           ),
           for (final l in lines)
             ListTile(
-              title: Text(l['name']),
-              subtitle: Text("${l['quantity']} ${l['unit']} × ₹${rupees(l['unitPricePaise'])}"),
+              title: Text(b.product(l)),
+              subtitle: Text(
+                "${l['quantity']} ${b.unit(l['unit'])} × ₹${rupees(l['unitPricePaise'])}",
+              ),
               trailing: IconButton(
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => setState(() => lines.remove(l)),
@@ -715,7 +721,7 @@ class _PurchaseDetailState extends ConsumerState<PurchaseDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text("Return ${first['name']}"),
+        title: Text("Return ${BillLanguage(ref.read(langProvider)).product(first)}"),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -761,6 +767,7 @@ class _PurchaseDetailState extends ConsumerState<PurchaseDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final details = purchase['details'] as Json;
+    final b = BillLanguage(ref.watch(langProvider));
     final canEdit = ref.watch(apiProvider).user?.canEdit ?? false;
     return Scaffold(
       appBar: AppBar(title: Text("Purchase #${purchase['number']}")),
@@ -773,8 +780,10 @@ class _PurchaseDetailState extends ConsumerState<PurchaseDetailScreen> {
           for (final l in rows(details['lines']))
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(l['name']),
-              subtitle: Text("${l['quantity']} ${l['unit']} × ₹${rupees(l['unitPricePaise'])}"),
+              title: Text(b.product(l)),
+              subtitle: Text(
+                "${l['quantity']} ${b.unit(l['unit'])} × ₹${rupees(l['unitPricePaise'])}",
+              ),
               trailing: Text("₹${rupees(l['amountPaise'])}"),
             ),
           const Divider(height: 24),

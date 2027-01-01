@@ -1,4 +1,5 @@
 import 'brand.dart';
+import 'bill_language.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -187,7 +188,7 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(c.name),
+                        label: Text(localizedProductName(c.name, null, lang)),
                         selected: category == c.id,
                         onSelected: (_) => setState(() {
                           category = category == c.id ? null : c.id;
@@ -205,10 +206,8 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
                 Expanded(
                   child: results.maybeWhen(
                     data: (d) => Text(
-                      '${d.total} ${d.total == 1 ? 'product' : 'products'}',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                      '${d.total} ${tr(lang, d.total == 1 ? 'product' : 'nav_products')}',
+                      style: theme.textTheme.labelLarge?.copyWith(color: colors.onSurfaceVariant),
                     ),
                     orElse: () => const SizedBox.shrink(),
                   ),
@@ -217,10 +216,9 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
                   DropdownButton<String>(
                     value: status,
                     underline: const SizedBox.shrink(),
-                    items: const [
-                      DropdownMenuItem(value: 'active', child: Text('Active')),
-                      DropdownMenuItem(value: 'archived', child: Text('Archived')),
-                      DropdownMenuItem(value: 'all', child: Text('All')),
+                    items: [
+                      for (final state in ['active', 'archived', 'all'])
+                        DropdownMenuItem(value: state, child: Text(tr(lang, state))),
                     ],
                     onChanged: (v) => setState(() {
                       status = v!;
@@ -265,7 +263,7 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
                             Text('Possible matches', style: theme.textTheme.titleMedium),
                             for (final row in data.suggestions)
                               ListTile(
-                                title: Text(row['name']),
+                                title: Text(BillLanguage(lang).product(row)),
                                 subtitle: Text(row['sku']),
                                 onTap: () => suggestion(row, false),
                                 trailing: canEdit
@@ -308,21 +306,20 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
                         child: LayoutBuilder(
                           builder: (ctx, constraints) {
                             final w = constraints.maxWidth;
-                            final cols = w >= 900 ? 4 : w >= 620 ? 3 : 2;
+                            final cols = w >= 900
+                                ? 4
+                                : w >= 620
+                                ? 3
+                                : 2;
                             return GridView.builder(
                               key: ValueKey(filter),
                               physics: const AlwaysScrollableScrollPhysics(),
-                              padding: EdgeInsets.fromLTRB(
-                                12,
-                                6,
-                                12,
-                                totalPages > 1 ? 12 : 96,
-                              ),
+                              padding: EdgeInsets.fromLTRB(12, 6, 12, totalPages > 1 ? 12 : 96),
                               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: cols,
                                 crossAxisSpacing: 10,
                                 mainAxisSpacing: 12,
-                                mainAxisExtent: 268,
+                                mainAxisExtent: lang == AppLang.en ? 268 : 282,
                               ),
                               itemCount: data.items.length,
                               itemBuilder: (ctx, i) {
@@ -357,11 +354,7 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
 }
 
 class _PaginationBar extends StatelessWidget {
-  const _PaginationBar({
-    required this.page,
-    required this.totalPages,
-    required this.onSelect,
-  });
+  const _PaginationBar({required this.page, required this.totalPages, required this.onSelect});
   final int page;
   final int totalPages;
   final ValueChanged<int> onSelect;
@@ -405,9 +398,7 @@ class _PaginationBar extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: p == page ? colors.primary : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: p == page ? colors.primary : colors.outlineVariant,
-                    ),
+                    border: Border.all(color: p == page ? colors.primary : colors.outlineVariant),
                   ),
                   child: Text(
                     '$p',
@@ -519,6 +510,7 @@ class ProductCard extends ConsumerWidget {
     final lang = ref.watch(langProvider);
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final unit = BillLanguage(lang).unit(item.baseUnit);
     final low = item.stock <= item.minimum;
     final out = item.stock == 0;
     final tone = out
@@ -566,12 +558,8 @@ class ProductCard extends ConsumerWidget {
                         border: Border.all(color: tone.withValues(alpha: .45)),
                       ),
                       child: Text(
-                        out ? 'OUT OF STOCK' : '${item.stock} ${item.baseUnit}',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: tone,
-                        ),
+                        out ? tr(lang, 'out_of_stock').toUpperCase() : '${item.stock} $unit',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: tone),
                       ),
                     ),
                   ),
@@ -596,7 +584,11 @@ class ProductCard extends ConsumerWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      [item.baseUnit, ?item.brand, if (!item.active) 'Archived'].join(' · '),
+                      [
+                        unit,
+                        if (item.brand != null) localizedProductName(item.brand!, null, lang),
+                        if (!item.active) tr(lang, 'archived'),
+                      ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: text.bodySmall?.copyWith(fontSize: 11.5),
@@ -621,10 +613,7 @@ class ProductCard extends ConsumerWidget {
                                 ),
                               ),
                               if (!inventory)
-                                Text(
-                                  '/ ${item.baseUnit}',
-                                  style: text.bodySmall?.copyWith(fontSize: 10.5),
-                                ),
+                                Text('/ $unit', style: text.bodySmall?.copyWith(fontSize: 10.5)),
                             ],
                           ),
                         ),
@@ -639,7 +628,10 @@ class ProductCard extends ConsumerWidget {
                             ),
                           ),
                           child: Text(
-                            selecting ? 'ADD' : (inventory ? 'EDIT' : 'OPEN'),
+                            tr(
+                              lang,
+                              selecting ? 'add' : (inventory ? 'edit' : 'open_product'),
+                            ).toUpperCase(),
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w900,

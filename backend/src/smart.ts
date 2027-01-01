@@ -3,6 +3,7 @@ import { IsOptional, IsString, Length, MaxLength } from 'class-validator';
 import sharp from 'sharp';
 import { Database } from './db.js';
 import { clean } from './validation.js';
+import { numericPacks } from './stock.js';
 
 const NUMBER_WORDS: Record<string, number> = {
   // English
@@ -192,7 +193,7 @@ export class SmartController {
           score: number;
         }[]
       >`
-        SELECT p.id, p.name, p.sku, p.brand, p."baseUnit", p.stock,
+        SELECT p.id, p.name, p.sku, p.brand, p."baseUnit", p.stock::float8 AS stock,
           p."sellingPaise", p."wholesalePaise", p.version,
           MAX(similarity(a.key, ${rawName}))::float AS score
         FROM products p
@@ -219,7 +220,7 @@ export class SmartController {
                   UNIT_SYNONYMS[u.toLowerCase()] === unitHint,
               )) ||
             c.baseUnit;
-          return { ...c, matchedUnit, packs };
+          return { ...c, matchedUnit, packs: numericPacks(packs) };
         }),
       );
 
@@ -314,7 +315,7 @@ export class SmartController {
           brand: photo.product.brand,
           sku: photo.product.sku,
           categoryLabel,
-          stock: photo.product.stock,
+          stock: photo.product.stock.toNumber(),
           baseUnit: photo.product.baseUnit,
           sellingPaise: photo.product.sellingPaise,
           wholesalePaise: photo.product.wholesalePaise,

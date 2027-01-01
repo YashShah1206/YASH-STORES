@@ -1,4 +1,5 @@
 import 'brand.dart';
+import 'bill_language.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -183,12 +184,7 @@ class ProductDetail extends ConsumerWidget {
     }
   }
 
-  Future<void> _addPhoto(
-    BuildContext context,
-    WidgetRef ref,
-    Product p,
-    ImageSource source,
-  ) async {
+  Future<void> _addPhoto(BuildContext context, WidgetRef ref, Product p, ImageSource source) async {
     try {
       final file = await ImagePicker().pickImage(
         source: source,
@@ -232,9 +228,7 @@ class ProductDetail extends ConsumerWidget {
       ref.invalidate(productsProvider);
       ref.invalidate(summaryProvider);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Photo added.')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Photo added.')));
         Navigator.pop(context, true);
       }
     } catch (e) {
@@ -291,6 +285,7 @@ class ProductDetail extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final api = ref.watch(apiProvider);
     final lang = ref.watch(langProvider);
+    final b = BillLanguage(lang);
     final canEdit = api.user?.canEdit ?? false;
     final p = product;
     final theme = Theme.of(context);
@@ -333,8 +328,9 @@ class ProductDetail extends ConsumerWidget {
                       Text(
                         [
                           p.sku,
-                          ?p.brand,
-                          if (p.categoryLabel.isNotEmpty) p.categoryLabel,
+                          if (p.brand != null) localizedProductName(p.brand!, null, lang),
+                          if (p.categoryLabel.isNotEmpty)
+                            localizedProductName(p.categoryLabel, null, lang),
                         ].join('  ·  '),
                         style: const TextStyle(color: brass),
                       ),
@@ -430,7 +426,7 @@ class ProductDetail extends ConsumerWidget {
                   style: theme.textTheme.labelLarge,
                 ),
                 Text(
-                  '${p.stock} × ${p.baseUnit}',
+                  '${p.stock} × ${b.unit(p.baseUnit)}',
                   style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 Text('${tr(lang, 'low_stock_at')} ${p.minimum}'),
@@ -438,7 +434,7 @@ class ProductDetail extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      "${p.stock ~/ pack['factor']} full ${pack['unit']}  ·  ${pack['factor']} ${p.baseUnit} each",
+                      "${p.stock ~/ pack['factor']} full ${b.unit(pack['unit'])}  ·  ${pack['factor']} ${b.unit(p.baseUnit)} each",
                     ),
                   ),
                 if (canEdit) ...[
@@ -469,7 +465,7 @@ class ProductDetail extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
-          Text('Prices per ${p.baseUnit}', style: theme.textTheme.titleMedium),
+          Text('Prices per ${b.unit(p.baseUnit)}', style: theme.textTheme.titleMedium),
           Wrap(
             spacing: 16,
             runSpacing: 8,
@@ -482,7 +478,7 @@ class ProductDetail extends ConsumerWidget {
           for (final rate in p.rates)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text("${rate['minimum']}+ ${rate['unit']}"),
+              title: Text("${rate['minimum']}+ ${b.unit(rate['unit'])}"),
               subtitle: Text(rate['retailer'] == '' ? 'All retailers' : rate['retailer']),
               trailing: Text("₹${rupees(rate['pricePaise'])}"),
             ),

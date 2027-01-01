@@ -26,6 +26,7 @@ class _ProductFormState extends ConsumerState<ProductForm> {
   late bool inclusive = widget.product?.inclusive ?? false;
   late final images = <Json>[...?widget.product?.photos];
   late String base = widget.product?.baseUnit ?? '';
+  String opening = '0';
   bool picking = false;
   bool saving = false;
   String? error;
@@ -93,7 +94,6 @@ class _ProductFormState extends ConsumerState<ProductForm> {
             'retailer': '',
           });
         } else {
-          result.remove('pricePaise');
           list.add(result);
         }
       } else {
@@ -147,6 +147,7 @@ class _ProductFormState extends ConsumerState<ProductForm> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: TextFormField(
+        key: ValueKey(key),
         initialValue: initial,
         onChanged: key == 'baseUnit'
             ? (value) {
@@ -158,6 +159,8 @@ class _ProductFormState extends ConsumerState<ProductForm> {
                   base = next;
                 });
               }
+            : key == 'openingStock'
+            ? (value) => setState(() => opening = value)
             : null,
         maxLength: maxLength,
         decoration: InputDecoration(
@@ -166,14 +169,14 @@ class _ProductFormState extends ConsumerState<ProductForm> {
           counterText: '',
         ),
         keyboardType: price || number
-            ? TextInputType.numberWithOptions(decimal: price)
+            ? const TextInputType.numberWithOptions(decimal: true)
             : TextInputType.text,
         validator: (raw) {
           final value = raw?.trim() ?? '';
           if (value.isEmpty && !optional) return 'Required';
           if (price && paise(value) == null) return 'Enter a rupee amount with up to two decimals';
-          if (number && (!RegExp(r'^\d{1,10}$').hasMatch(value) || int.parse(value) > 2147483647)) {
-            return 'Enter a whole number of units';
+          if (number && stockQuantity(value) == null) {
+            return 'Use zero or more, with up to 3 decimal places';
           }
           return null;
         },
@@ -182,7 +185,7 @@ class _ProductFormState extends ConsumerState<ProductForm> {
           fields[key] = price
               ? paise(text)
               : number
-              ? int.parse(text)
+              ? stockQuantity(text)
               : text.isEmpty
               ? null
               : text;
@@ -357,8 +360,8 @@ class _ProductFormState extends ConsumerState<ProductForm> {
                     const Divider(height: 32),
                     heading('Stock & packaging', Icons.all_inbox_outlined),
                     if (item == null) ...[
-                      field('baseUnit', 'Smallest stock unit', null, maxLength: 24),
-                      field('openingStock', 'Opening stock in base units', '0', number: true),
+                      field('baseUnit', 'Stock unit (e.g. Kg or packet)', null, maxLength: 24),
+                      field('openingStock', 'Opening stock${base.isEmpty ? '' : ' in $base'}', '0', number: true),
                     ] else ...[
                       Text('Current stock   ${item.stock} × ${item.baseUnit}'),
                       SwitchListTile(
@@ -370,14 +373,15 @@ class _ProductFormState extends ConsumerState<ProductForm> {
                     ],
                     field(
                       'minStock',
-                      'Low stock threshold',
+                      'Low stock threshold${base.isEmpty ? '' : ' in $base'}',
                       (item?.minimum ?? 0).toString(),
                       number: true,
                     ),
                     for (final pack in packs)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: Text("1 ${pack['unit']} = ${pack['factor']} $base"),
+                        title: Text("1 ${pack['unit']} = ${packSize(pack['factor'])} $base"),
+                        subtitle: Text("${fullPacks(item?.stock ?? stockQuantity(opening) ?? 0, pack['factor'])} full packs in stock"),
                         onTap: () => configure(false, pack),
                         trailing: IconButton(
                           tooltip: 'Remove pack',
@@ -399,7 +403,7 @@ class _ProductFormState extends ConsumerState<ProductForm> {
                       label: const Text('Add packaging unit'),
                     ),
                     const Divider(height: 32),
-                    heading('Prices per base unit', Icons.sell_outlined),
+                    heading('Prices per ${base.isEmpty ? 'base unit' : base}', Icons.sell_outlined),
                     field(
                       'purchasePaise',
                       'Purchase price',
@@ -503,10 +507,30 @@ class _OptionDialogState extends State<_OptionDialog> {
   final form = GlobalKey<FormState>();
   late String unit = widget.old?['unit'] ?? (widget.price ? widget.units.first : '');
   final row = <String, dynamic>{};
+  late final size = TextEditingController(
+    text: widget.old == null ? '' : packSize(widget.old!['factor']),
+  );
+  late String name = unit;
+  void suggestSize(String value) {
+    final previous = weightInKg(widget.units.first, name);
+    final next = weightInKg(widget.units.first, value);
+    if (size.text.isEmpty || (previous != null && stockQuantity(size.text) == previous)) {
+      size.text = next == null ? '' : packSize(next);
+    }
+    name = value;
+  }
+
+  @override
+  void dispose() {
+    if (!widget.price) size.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final price = widget.price;
-    final key = price ? 'minimum' : 'factor';
+    final base = widget.units.first;
+    final kg = weightInKg(base, '1kg') == 1;
     return AlertDialog(
       scrollable: true,
       title: Text(price ? 'Wholesale rate' : 'Packaging unit'),
@@ -526,27 +550,48 @@ class _OptionDialogState extends State<_OptionDialog> {
             else
               TextFormField(
                 initialValue: unit,
-                decoration: const InputDecoration(labelText: 'Unit name', hintText: 'Box, carton…'),
+                decoration: InputDecoration(labelText: 'Unit name', hintText: kg ? '250gm, 500gm, 5kg…' : 'Box, carton…'),
+                onChanged: suggestSize,
                 validator: (v) =>
                     v!.trim().isEmpty || v.trim().length > 24 ? 'Use 1 to 24 characters' : null,
                 onSaved: (v) => unit = v!.trim(),
               ),
             const SizedBox(height: 14),
-            TextFormField(
-              initialValue: widget.old?[key]?.toString() ?? (price ? '1' : ''),
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: price ? 'Minimum quantity' : 'Base units in this pack',
-                helperText: price ? null : 'Count in ${widget.units.first}',
+            if (price)
+              TextFormField(
+                initialValue: widget.old?['minimum']?.toString() ?? '1',
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Minimum quantity'),
+                validator: (v) {
+                  final n = int.tryParse(v ?? '');
+                  return n == null || n < 1 || n > 2147483647
+                      ? 'Enter a valid whole quantity'
+                      : null;
+                },
+                onSaved: (v) => row['minimum'] = int.parse(v!),
+              )
+            else
+              TextFormField(
+                key: const ValueKey('packFactor'),
+                controller: size,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'Base units in this pack',
+                  suffixText: base,
+                  helperText: kg ? '250gm = 0.250 $base' : 'Count in $base',
+                  errorMaxLines: 2,
+                ),
+                validator: (v) {
+                  final n = stockQuantity(v ?? '');
+                  if (n == null || n <= 0) return 'Use a positive size with up to 3 decimals';
+                  final expected = weightInKg(base, name);
+                  if (expected != null && n != expected) {
+                    return 'For ${name.trim()}, enter ${packSize(expected)} $base';
+                  }
+                  return null;
+                },
+                onSaved: (v) => row['factor'] = stockQuantity(v!),
               ),
-              validator: (v) {
-                final n = int.tryParse(v ?? '');
-                return n == null || n < (price ? 1 : 2) || n > 2147483647
-                    ? 'Enter a valid whole quantity'
-                    : null;
-              },
-              onSaved: (v) => row[key] = int.parse(v!),
-            ),
             if (price) ...[
               const SizedBox(height: 14),
               TextFormField(

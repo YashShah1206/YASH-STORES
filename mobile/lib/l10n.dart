@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+part 'gujarati_products.dart';
+
 enum AppLang { en, hi, gu }
 
 extension AppLangInfo on AppLang {
@@ -215,15 +217,14 @@ const _dict = <String, Map<AppLang, String>>{
     AppLang.hi: 'मैसेज कॉपी करें और PDF भेजें',
     AppLang.gu: 'મેસેજ કૉપી કરો અને PDF મોકલો',
   },
-  'wa_summary': {
-    AppLang.en: 'Short message',
-    AppLang.hi: 'छोटा मैसेज',
-    AppLang.gu: 'ટૂંકો મેસેજ',
-  },
+  'wa_summary': {AppLang.en: 'Short message', AppLang.hi: 'छोटा मैसेज', AppLang.gu: 'ટૂંકો મેસેજ'},
   'wa_paste': {
-    AppLang.en: 'If the PDF caption is blank in WhatsApp, tap and hold it, then choose Paste. Or use Short message to send the text separately.',
-    AppLang.hi: 'WhatsApp में PDF का कैप्शन खाली हो तो उसे दबाए रखें और पेस्ट करें। अलग से भेजने के लिए छोटा मैसेज चुनें।',
-    AppLang.gu: 'WhatsApp માં PDFનું કૅપ્શન ખાલી હોય તો તેને દબાવી રાખીને પેસ્ટ કરો. અલગથી મોકલવા માટે ટૂંકો મેસેજ પસંદ કરો.',
+    AppLang.en:
+        'If the PDF caption is blank in WhatsApp, tap and hold it, then choose Paste. Or use Short message to send the text separately.',
+    AppLang.hi:
+        'WhatsApp में PDF का कैप्शन खाली हो तो उसे दबाए रखें और पेस्ट करें। अलग से भेजने के लिए छोटा मैसेज चुनें।',
+    AppLang.gu:
+        'WhatsApp માં PDFનું કૅપ્શન ખાલી હોય તો તેને દબાવી રાખીને પેસ્ટ કરો. અલગથી મોકલવા માટે ટૂંકો મેસેજ પસંદ કરો.',
   },
   'wa_copy_failed': {
     AppLang.en: 'Could not copy the caption. Use Short message to open it in WhatsApp.',
@@ -260,6 +261,12 @@ const _dict = <String, Map<AppLang, String>>{
   },
   // Invoice / Bill strings
   'invoice': {AppLang.en: 'Invoice', AppLang.hi: 'बिल', AppLang.gu: 'બિલ'},
+  'invoice_page': {AppLang.en: 'Page', AppLang.hi: 'पृष्ठ', AppLang.gu: 'પાનું'},
+  'invoice_continued': {
+    AppLang.en: 'Continued on the next page',
+    AppLang.hi: 'अगले पृष्ठ पर जारी',
+    AppLang.gu: 'આગળના પાને ચાલુ',
+  },
   'invoice_date': {
     AppLang.en: 'Invoice date',
     AppLang.hi: 'बिल की तारीख',
@@ -541,6 +548,9 @@ const _dict = <String, Map<AppLang, String>>{
   'all': {AppLang.en: 'All', AppLang.hi: 'सभी', AppLang.gu: 'બધું'},
   'in_stock': {AppLang.en: 'In stock', AppLang.hi: 'स्टॉक में', AppLang.gu: 'સ્ટોકમાં'},
   'product': {AppLang.en: 'Product', AppLang.hi: 'प्रोडक्ट', AppLang.gu: 'પ્રોડક્ટ'},
+  'open_product': {AppLang.en: 'Open', AppLang.hi: 'खोलें', AppLang.gu: 'ખોલો'},
+  'active': {AppLang.en: 'Active', AppLang.hi: 'सक्रिय', AppLang.gu: 'સક્રિય'},
+  'auto_price': {AppLang.en: 'Auto price', AppLang.hi: 'स्वचालित दर', AppLang.gu: 'આપમેળે ભાવ'},
   'active_products': {
     AppLang.en: 'Active products',
     AppLang.hi: 'सक्रिय प्रोडक्ट्स',
@@ -879,24 +889,21 @@ const _commonWordsHi = <String, String>{
   'premium': 'प्रीमियम',
 };
 
-/// Returns a Gujarati/Hindi product alias if saved, otherwise translates common
-/// wholesale words automatically when the selected language is Gujarati or Hindi.
+/// Prefer a saved name in the requested script. Localize any remaining Latin
+/// words in mixed Gujarati names, including units attached to numbers.
 String localizedProductName(String defaultName, List<dynamic>? aliases, AppLang lang) {
   if (lang == AppLang.en) return defaultName;
-  final re = lang == AppLang.gu ? _guRegex : _hiRegex;
-  if (aliases != null && aliases.isNotEmpty) {
-    for (final a in aliases) {
-      final label = a is Map ? a['label']?.toString() : a?.toString();
-      if (label != null && re.hasMatch(label)) return label;
+  final script = lang == AppLang.gu ? _guRegex : _hiRegex;
+  var name = defaultName;
+  for (final alias in aliases ?? const []) {
+    final label = alias is Map ? alias['label']?.toString() : alias?.toString();
+    if (label != null && script.hasMatch(label)) {
+      name = label;
+      break;
     }
   }
-  final dict = lang == AppLang.gu ? _commonWordsGu : _commonWordsHi;
-  final words = defaultName.split(RegExp(r'(\s+)'));
-  final buf = StringBuffer();
-  for (final w in words) {
-    final lower = w.toLowerCase();
-    buf.write(dict[lower] ?? w);
-    if (w.trim().isNotEmpty) buf.write(' ');
-  }
-  return buf.toString().trim();
+  if (lang == AppLang.gu) return _gujaratiProduct(name);
+  return name.replaceAllMapped(_latinWord, (m) => _commonWordsHi[m[0]!.toLowerCase()] ?? m[0]!);
 }
+
+final _latinWord = RegExp('[A-Za-z]+');

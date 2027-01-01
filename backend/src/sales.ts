@@ -33,6 +33,7 @@ import { Current, Roles } from './access.js';
 import { Optional, Text, Whole } from './validation.js';
 import { key, priceSelection, Quantity } from './options.js';
 import { recordLedger } from './operations.js';
+import { packUnits } from './stock.js';
 
 class CustomerInput {
   @Text(120) name!: string;
@@ -251,7 +252,8 @@ async function calculate(tx: Tx, input: Cart, actor: Actor) {
     productId: p.id,
     version: p.version,
     purchasePaise: p.purchasePaise,
-    units: lines.filter((l) => l.productId === p.id).reduce((s, l) => s + l.factor * l.quantity, 0),
+    units: lines.filter((l) => l.productId === p.id)
+      .reduce((s, l) => packUnits(l.factor, l.quantity, s), 0),
   }));
   return { summary, costs };
 }
@@ -871,7 +873,7 @@ export class SalesController {
         const already = returnedSoFar.get(`${orig.productId}:${key(orig.unit)}`) ?? 0;
         if (reqLine.quantity + already > orig.quantity)
           throw new BadRequestException(`Return quantity exceeds sold quantity for ${orig.name}.`);
-        const baseUnits = orig.factor * reqLine.quantity;
+        const baseUnits = packUnits(orig.factor, reqLine.quantity);
         const unitTotal = rounded(orig.totalPaise, 1, orig.quantity);
         const amountPaise = unitTotal * reqLine.quantity;
         totalPaise += amountPaise;

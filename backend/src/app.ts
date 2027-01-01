@@ -23,7 +23,7 @@ class HealthController {
   async health() {
     try {
       await this.db.user.count({ take: 1 });
-      return { status: 'ok' };
+      return { status: 'ok', stockDecimals: 3 };
     } catch {
       throw new ServiceUnavailableException('Database unavailable.');
     }

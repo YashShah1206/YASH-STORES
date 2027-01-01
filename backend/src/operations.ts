@@ -34,6 +34,7 @@ import { Current, Roles } from './access.js';
 import { Actor, audit, Database } from './db.js';
 import { Prisma } from './generated/prisma/client.js';
 import { key } from './options.js';
+import { packUnits } from './stock.js';
 import { Optional, Text, Version, Whole } from './validation.js';
 
 type Tx = Prisma.TransactionClient;
@@ -345,7 +346,7 @@ export class PurchasesController {
           const units = [{ unit: product.baseUnit, factor: 1 }, ...product.packs];
           const pack = units.find((u) => key(u.unit) === key(line.unit));
           if (!pack) throw new BadRequestException(`Invalid unit ${line.unit} for ${product.name}.`);
-          const baseUnits = pack.factor * line.quantity;
+          const baseUnits = packUnits(pack.factor, line.quantity);
           const amountPaise = line.unitPricePaise * line.quantity;
           if (!Number.isSafeInteger(amountPaise) || amountPaise > 2147483647)
             throw new BadRequestException('Line amount too large.');
@@ -355,7 +356,7 @@ export class PurchasesController {
             name: product.name,
             sku: product.sku,
             unit: pack.unit,
-            factor: pack.factor,
+            factor: Number(pack.factor),
             quantity: line.quantity,
             baseUnits,
             unitPricePaise: line.unitPricePaise,
@@ -471,7 +472,7 @@ export class PurchasesController {
         );
         if (!orig || reqLine.quantity > orig.quantity)
           throw new BadRequestException('Return quantity exceeds purchased quantity.');
-        const baseUnits = orig.factor * reqLine.quantity;
+        const baseUnits = packUnits(orig.factor, reqLine.quantity);
         const amountPaise = orig.unitPricePaise * reqLine.quantity;
         totalPaise += amountPaise;
         const updated = await tx.product.updateMany({

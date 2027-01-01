@@ -85,8 +85,8 @@ model Product {
   rates          ProductRate[]
   photos         ProductPhoto[]
   history        ProductPrice[]
-  stock          Int             @default(0)
-  minStock       Int             @default(0)
+  stock          Decimal         @default(0) @db.Decimal(13, 3)
+  minStock       Decimal         @default(0) @db.Decimal(13, 3)
   purchasePaise  Int
   sellingPaise   Int
   wholesalePaise Int
@@ -116,7 +116,7 @@ model ProductPack {
   productId String  @db.Uuid
   product   Product @relation(fields: [productId], references: [id])
   unit      String  @db.VarChar(24)
-  factor    Int
+  factor    Decimal @db.Decimal(13, 3)
 
   @@id([productId, unit])
   @@map("product_packs")
@@ -162,7 +162,7 @@ model StockMovement {
   id        String   @id @default(uuid()) @db.Uuid
   productId String   @db.Uuid
   product   Product  @relation(fields: [productId], references: [id])
-  delta     Int
+  delta     Decimal @db.Decimal(13, 3)
   reason    String
   reference String
   userId    String   @db.Uuid

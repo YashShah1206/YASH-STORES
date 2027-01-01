@@ -211,19 +211,23 @@ ThemeData storeTheme(Brightness brightness) {
 }
 
 class StoreMark extends StatelessWidget {
-  const StoreMark({super.key, this.size = 40});
+  const StoreMark({super.key, this.size = 40, this.onInvoice = false});
   final double size;
+  final bool onInvoice;
   @override
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
-    decoration: BoxDecoration(color: ink, borderRadius: BorderRadius.circular(size * .28)),
-    child: const CustomPaint(painter: _Mark()),
+    decoration: onInvoice
+        ? null
+        : BoxDecoration(color: ink, borderRadius: BorderRadius.circular(size * .28)),
+    child: CustomPaint(painter: _Mark(onInvoice)),
   );
 }
 
 class _Mark extends CustomPainter {
-  const _Mark();
+  const _Mark(this.onInvoice);
+  final bool onInvoice;
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 86);
@@ -234,7 +238,7 @@ class _Mark extends CustomPainter {
         ..lineTo(32, 65)
         ..lineTo(19, 71)
         ..close(),
-      Paint()..color = const Color(0xFFF8D58E),
+      Paint()..color = onInvoice ? Colors.white : const Color(0xFFF8D58E),
     );
     canvas.drawPath(
       Path()
@@ -244,7 +248,7 @@ class _Mark extends CustomPainter {
         ..lineTo(42, 44)
         ..lineTo(36, 50)
         ..close(),
-      Paint()..color = const Color(0xFFFFDF9B),
+      Paint()..color = onInvoice ? Colors.white : const Color(0xFFFFDF9B),
     );
     canvas.drawPath(
       Path()
@@ -253,7 +257,7 @@ class _Mark extends CustomPainter {
         ..lineTo(53, 71)
         ..lineTo(36, 53)
         ..close(),
-      Paint()..color = const Color(0xFFE5AB52),
+      Paint()..color = onInvoice ? const Color(0xffc3e9f4) : const Color(0xFFE5AB52),
     );
     canvas.drawPath(
       Path()
@@ -267,7 +271,7 @@ class _Mark extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Mark oldDelegate) => false;
+  bool shouldRepaint(_Mark oldDelegate) => onInvoice != oldDelegate.onInvoice;
 }
 
 // Fine line drawing of a shopfront, shared by the welcome screen and daily totals.

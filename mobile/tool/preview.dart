@@ -13,7 +13,7 @@ import 'package:yash_stores/invoices.dart';
 import 'package:yash_stores/main.dart';
 import '../test/app_test.dart' show TestApi;
 import '../test/brand_test.dart' show sampleInvoice;
-import '../test/invoice_language_test.dart' show exampleBill;
+import '../test/invoice_language_test.dart' show exampleBill, splitPaymentBill;
 import 'package:yash_stores/l10n.dart';
 
 class PreviewApi extends TestApi {
@@ -28,6 +28,54 @@ class PreviewApi extends TestApi {
     'out': 5,
     'valuePaise': '10500000',
   };
+}
+
+Json longInvoice() {
+  final bill = splitPaymentBill();
+  final details = bill['details'] as Json;
+  const products = [
+    'બાસમતી ચોખા ૧ કિલો',
+    'ચા',
+    'ખાંડ',
+    'સિંગતેલ',
+    'ઘઉંનો લોટ',
+    'તુવેર દાળ',
+    'હળદર પાવડર',
+    'લાલ મરચું',
+    'જીરું',
+    'ધાણાજીરું',
+    'મીઠું',
+    'ચણા દાળ',
+    'શીંગદાણા',
+    'મગની દાળ',
+    'ચણાનો લોટ',
+    'દેશી ગાયનું શુદ્ધ ઘી – ફેમિલી પેક ૫૦૦ ગ્રામ',
+    'ગરમ મસાલો',
+    'ગોળ',
+    'રવો',
+    'પૌંઆ',
+  ];
+  final lines = <Json>[];
+  var subtotal = 0;
+  for (final entry in products.indexed) {
+    final qty = 1 + entry.$1 % 3;
+    final price = (40 + entry.$1 * 5) * 100;
+    lines.add({
+      'name': entry.$2,
+      'unit': 'packet',
+      'quantity': qty,
+      'pricePaise': price,
+      'amountPaise': price * qty,
+    });
+    subtotal += price * qty;
+  }
+  details['lines'] = lines;
+  details['subtotalPaise'] = subtotal;
+  final total = subtotal - (details['discountPaise'] as int);
+  details['totalPaise'] = total;
+  bill['totalPaise'] = total;
+  bill['payments'][1]['amountPaise'] = total - 100000;
+  return bill;
 }
 
 void main() {
@@ -52,7 +100,7 @@ void main() {
     ]);
     await font('MaterialIcons', ['materialicons-regular.otf']);
     for (final lang in [AppLang.gu, AppLang.hi]) {
-      final bill = exampleBill(lang);
+      final bill = lang == AppLang.gu ? splitPaymentBill() : exampleBill(lang);
       File(
         '${target.path}/invoice-${lang.code}.html',
       ).writeAsStringSync(invoiceHtml(bill, lang: lang));
@@ -64,6 +112,13 @@ void main() {
       ).writeAsStringSync(receiptHtml(bill, lang: lang));
     }
     File('${target.path}/invoice.html').writeAsStringSync(invoiceHtml(sampleInvoice));
+    File(
+      '${target.path}/invoice-long.html',
+    ).writeAsStringSync(invoiceHtml(longInvoice(), lang: AppLang.gu));
+    File(
+      '${target.path}/invoice-gst.html',
+    ).writeAsStringSync(invoiceHtml(exampleBill(AppLang.hi, gst: true), lang: AppLang.hi));
+    File('${target.path}/thermal-en.html').writeAsStringSync(thermalInvoiceHtml(sampleInvoice));
   });
   testWidgets('Preview using local test data', (tester) async {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

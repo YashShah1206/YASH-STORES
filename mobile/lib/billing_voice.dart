@@ -1,4 +1,6 @@
 import 'brand.dart';
+import 'l10n.dart';
+import 'bill_language.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,9 +52,7 @@ class _BillingVoiceScreenState extends ConsumerState<BillingVoiceScreen> {
       error = null;
     });
     try {
-      final spoken = await _voiceChannel.invokeMethod<String>('listen', {
-        'language': language,
-      });
+      final spoken = await _voiceChannel.invokeMethod<String>('listen', {'language': language});
       if (!mounted) return;
       if (spoken != null && spoken.trim().isNotEmpty) {
         textCtrl.text = spoken.trim();
@@ -66,7 +66,9 @@ class _BillingVoiceScreenState extends ConsumerState<BillingVoiceScreen> {
       }
     } catch (_) {
       if (mounted) {
-        setState(() => error = 'Could not start the microphone. Try typing or using the keyboard mic.');
+        setState(
+          () => error = 'Could not start the microphone. Try typing or using the keyboard mic.',
+        );
       }
     } finally {
       if (mounted) setState(() => listening = false);
@@ -159,6 +161,7 @@ class _BillingVoiceScreenState extends ConsumerState<BillingVoiceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final b = BillLanguage(ref.watch(langProvider));
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
@@ -298,10 +301,7 @@ class _BillingVoiceScreenState extends ConsumerState<BillingVoiceScreen> {
                                 for (final c in item.candidates)
                                   DropdownMenuItem(
                                     value: c['id'].toString(),
-                                    child: Text(
-                                      c['name'].toString(),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
+                                    child: Text(b.product(c), overflow: TextOverflow.ellipsis),
                                   ),
                               ],
                               onChanged: (v) {
@@ -334,7 +334,7 @@ class _BillingVoiceScreenState extends ConsumerState<BillingVoiceScreen> {
                                 for (final pk in rows(item.selected['packs']))
                                   DropdownMenuItem(
                                     value: pk['unit'].toString(),
-                                    child: Text("${pk['unit']} (${pk['factor']})"),
+                                    child: Text("${b.unit(pk['unit'])} (${pk['factor']})"),
                                   ),
                               ],
                               onChanged: (v) => setState(() => item.unit = v!),

@@ -21,13 +21,14 @@ import { Current, Roles } from './access.js';
 import { Actor, audit, Database } from './db.js';
 import { Prisma } from './generated/prisma/client.js';
 import { Optional, Text, Version, Whole } from './validation.js';
+import { packUnits, productResponse, StockQuantity } from './stock.js';
 import { key, Options, details, priceSelection, processPhotos, Quote, saveOptions } from './options.js';
 
 class AdjustStock {
   @IsUUID('4') id!: string;
   @IsIn(['DAMAGED', 'INCREASE', 'DECREASE', 'SET']) type!: 'DAMAGED' | 'INCREASE' | 'DECREASE' | 'SET';
   @Text(24) unit!: string;
-  @Whole(0) quantity!: number;
+  @StockQuantity() quantity!: number;
   @Text(250) reason!: string;
 }
 
@@ -96,11 +97,11 @@ class ProductFields extends Options {
   @Whole() purchasePaise!: number;
   @Whole() sellingPaise!: number;
   @Whole() wholesalePaise!: number;
-  @Whole() minStock!: number;
+  @StockQuantity() minStock!: number;
 }
 class NewProduct extends ProductFields {
   @Text(24) baseUnit!: string;
-  @Optional() @Whole() openingStock = 0;
+  @Optional() @StockQuantity() openingStock = 0;
 }
 class ReplaceProduct extends ProductFields {
   @IsBoolean() active!: boolean;
@@ -189,7 +190,7 @@ export class ProductsController {
           GROUP BY p.id HAVING max(similarity(a.key,${query.q.toLowerCase()})) >= 0.18
           ORDER BY max(similarity(a.key,${query.q.toLowerCase()})) DESC, p.name LIMIT 5`
         : [];
-    return { total, items, offset, limit, suggestions };
+    return { total, items: items.map(productResponse), offset, limit, suggestions };
   }
 
   @Get('summary')
@@ -197,7 +198,7 @@ export class ProductsController {
     const [row] = await this.db.$queryRaw<{ total: number; low: number; out: number; value: string }[]>`
       SELECT COUNT(*)::int total, (COUNT(*) FILTER(WHERE stock>0 AND stock<="minStock"))::int low,
         (COUNT(*) FILTER(WHERE stock=0))::int AS out,
-        COALESCE(SUM(stock::numeric*"purchasePaise"),0)::text AS value
+        ROUND(COALESCE(SUM(stock*"purchasePaise"),0))::text AS value
       FROM products WHERE active`;
     const [sales] = await this.db.$queryRaw<{ sales: string; unpaid: string; bills: number }[]>`
       SELECT COALESCE(SUM("totalPaise") FILTER(WHERE "createdAt">=day),0)::text sales,
@@ -243,12 +244,13 @@ export class ProductsController {
   }
 
   @Get(':id')
-  get(@Current() actor: Actor, @Param('id', ParseUUIDPipe) id: string) {
-    return this.db.product.findUniqueOrThrow({
+  async get(@Current() actor: Actor, @Param('id', ParseUUIDPipe) id: string) {
+    const product = await this.db.product.findUniqueOrThrow({
       where: { id },
       omit: hidden(actor),
       include: details(actor),
     });
+    return productResponse(product);
   }
 
   @Roles('OWNER', 'ADMIN')
@@ -260,7 +262,7 @@ export class ProductsController {
         data: { ...fields(input), baseUnit: input.baseUnit, stock: input.openingStock },
         include: details(actor),
       });
-      if (product.stock > 0) {
+      if (product.stock.gt(0)) {
         await tx.stockMovement.create({
           data: {
             productId: product.id,
@@ -298,12 +300,13 @@ export class ProductsController {
 
   @Roles('OWNER', 'ADMIN')
   @Get(':id/movements')
-  movements(@Param('id', ParseUUIDPipe) productId: string) {
-    return this.db.stockMovement.findMany({
+  async movements(@Param('id', ParseUUIDPipe) productId: string) {
+    const movements = await this.db.stockMovement.findMany({
       where: { productId },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
+    return movements.map((m) => ({ ...m, delta: m.delta.toNumber() }));
   }
 
   @Roles('OWNER', 'ADMIN')
@@ -318,7 +321,9 @@ export class ProductsController {
         where: { productId, reference: input.id },
       });
       if (existing) {
-        return tx.product.findUniqueOrThrow({ where: { id: productId }, include: details(actor) });
+        return productResponse(await tx.product.findUniqueOrThrow({
+          where: { id: productId }, include: details(actor), omit: hidden(actor),
+        }));
       }
       const product = await tx.product.findUniqueOrThrow({
         where: { id: productId },
@@ -327,14 +332,14 @@ export class ProductsController {
       const units = [{ unit: product.baseUnit, factor: 1 }, ...product.packs];
       const pack = units.find((u) => key(u.unit) === key(input.unit));
       if (!pack) throw new BadRequestException('Select a valid unit for this product.');
-      const baseUnits = pack.factor * input.quantity;
-      if (!Number.isSafeInteger(baseUnits) || baseUnits > 2147483647)
-        throw new BadRequestException('Quantity too large.');
-      if (input.type !== 'SET' && baseUnits < 1)
-        throw new BadRequestException('Quantity must be at least 1.');
+      if (pack.unit !== product.baseUnit && !Number.isInteger(input.quantity))
+        throw new BadRequestException('Enter a whole number of packs.');
+      const baseUnits = packUnits(pack.factor, input.quantity);
+      if (input.type !== 'SET' && baseUnits <= 0)
+        throw new BadRequestException('Quantity must be greater than zero.');
       const delta =
         input.type === 'SET'
-          ? baseUnits - product.stock
+          ? new Prisma.Decimal(baseUnits).minus(product.stock).toNumber()
           : input.type === 'INCREASE'
             ? baseUnits
             : -baseUnits;
@@ -369,11 +374,11 @@ export class ProductsController {
         });
       }
       await audit(tx, actor, input.type === 'DAMAGED' ? 'STOCK_DAMAGED' : 'STOCK_ADJUSTED', productId);
-      return tx.product.findUniqueOrThrow({
+      return productResponse(await tx.product.findUniqueOrThrow({
         where: { id: productId },
         omit: hidden(actor),
         include: details(actor),
-      });
+      }));
     });
   }
 

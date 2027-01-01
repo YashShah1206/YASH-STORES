@@ -1,4 +1,5 @@
 import 'brand.dart';
+import 'bill_language.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -180,7 +181,22 @@ class _BillingState extends ConsumerState<BillingScreen> {
       if (!mounted) return;
       final payment = await Navigator.push<Json>(
         context,
-        MaterialPageRoute(builder: (_) => ReviewScreen(summary)),
+        MaterialPageRoute(
+          builder: (_) {
+            final aliases = {for (final line in cart) line.product.id: line.product.aliases};
+            return ReviewScreen({
+              ...summary,
+              'lines': [
+                for (final line in rows(summary['lines']))
+                  {
+                    ...line,
+                    if (aliases[line['productId']]?.isNotEmpty == true)
+                      'aliases': aliases[line['productId']],
+                  },
+              ],
+            });
+          },
+        ),
       );
       if (payment != null && mounted) {
         await post({
@@ -394,7 +410,7 @@ class _BillingState extends ConsumerState<BillingScreen> {
                             localizedProductName(line.product.name, line.product.aliases, lang),
                           ),
                           subtitle: Text(
-                            "${line.unit}  ·  ${line.overridePaise != null ? '₹${rupees(line.overridePaise!)}' : 'Auto price'}",
+                            "${BillLanguage(lang).unit(line.unit)}  ·  ${line.overridePaise != null ? '₹${rupees(line.overridePaise!)}' : tr(lang, 'auto_price')}",
                           ),
                           trailing: const Icon(Icons.edit_outlined),
                           onTap: ready ? () => edit(line.product, line) : null,
@@ -492,7 +508,7 @@ class _BillingState extends ConsumerState<BillingScreen> {
   }
 }
 
-class _MultiAddScreen extends StatefulWidget {
+class _MultiAddScreen extends ConsumerStatefulWidget {
   const _MultiAddScreen({
     required this.initialCount,
     required this.allowOverride,
@@ -504,10 +520,10 @@ class _MultiAddScreen extends StatefulWidget {
   final String? Function(CartLine line) onAdd;
   final int Function() cartCount;
   @override
-  State<_MultiAddScreen> createState() => _MultiAddState();
+  ConsumerState<_MultiAddScreen> createState() => _MultiAddState();
 }
 
-class _MultiAddState extends State<_MultiAddScreen> {
+class _MultiAddState extends ConsumerState<_MultiAddScreen> {
   late int count = widget.initialCount;
 
   Future<void> pick(Product p) async {
@@ -524,12 +540,15 @@ class _MultiAddState extends State<_MultiAddScreen> {
       return;
     }
     setState(() => count = widget.cartCount());
+    final lang = ref.read(langProvider);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           duration: const Duration(milliseconds: 1400),
-          content: Text('Added ${p.name} · ${line.quantity} ${line.unit} ($count in bill)'),
+          content: Text(
+            'Added ${localizedProductName(p.name, p.aliases, lang)} · ${line.quantity} ${BillLanguage(lang).unit(line.unit)} ($count in bill)',
+          ),
         ),
       );
   }
@@ -541,10 +560,7 @@ class _MultiAddState extends State<_MultiAddScreen> {
         title: Text(count > 0 ? 'Add products ($count in bill)' : 'Add products'),
         actions: [
           if (count > 0)
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Done'),
-            ),
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
         ],
       ),
       bottomNavigationBar: count > 0
@@ -564,16 +580,16 @@ class _MultiAddState extends State<_MultiAddScreen> {
   }
 }
 
-class _LineDialog extends StatefulWidget {
+class _LineDialog extends ConsumerStatefulWidget {
   const _LineDialog({required this.product, required this.allowOverride, this.old});
   final Product product;
   final bool allowOverride;
   final CartLine? old;
   @override
-  State<_LineDialog> createState() => _LineDialogState();
+  ConsumerState<_LineDialog> createState() => _LineDialogState();
 }
 
-class _LineDialogState extends State<_LineDialog> {
+class _LineDialogState extends ConsumerState<_LineDialog> {
   late String unit = widget.old?.unit ?? widget.product.baseUnit;
   late String qty = (widget.old?.quantity ?? 1).toString();
   late String price = widget.old?.overridePaise == null ? '' : rupees(widget.old!.overridePaise!);
@@ -591,27 +607,29 @@ class _LineDialogState extends State<_LineDialog> {
   @override
   Widget build(BuildContext context) {
     final p = widget.product;
+    final lang = ref.watch(langProvider);
+    final b = BillLanguage(lang);
     final parsedQty = int.tryParse(qty);
     final previewTotal = (parsedQty != null && parsedQty > 0 && price.isNotEmpty)
         ? _unitOverride(parsedQty)
         : null;
     return AlertDialog(
       scrollable: true,
-      title: Text(p.name),
+      title: Text(localizedProductName(p.name, p.aliases, lang)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Stock  ·  ${p.stock} ${p.baseUnit}'),
+          Text("${b.t('nav_stock')}  ·  ${p.stock} ${b.unit(p.baseUnit)}"),
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
             isExpanded: true,
             initialValue: unit,
-            decoration: const InputDecoration(labelText: 'Unit'),
+            decoration: InputDecoration(labelText: b.t('unit')),
             items: [
               for (final u in p.units)
                 DropdownMenuItem(
                   value: u['unit'] as String,
-                  child: Text("${u['unit']}  × ${u['factor']}"),
+                  child: Text("${b.unit(u['unit'])}  × ${u['factor']}"),
                 ),
             ],
             onChanged: (v) => setState(() {
@@ -623,15 +641,15 @@ class _LineDialogState extends State<_LineDialog> {
           TextFormField(
             initialValue: qty,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Quantity'),
+            decoration: InputDecoration(labelText: b.t('quantity')),
             onChanged: (v) => setState(() => qty = v),
           ),
           if (widget.allowOverride) ...[
             const SizedBox(height: 14),
             SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('Per unit')),
-                ButtonSegment(value: true, label: Text('Total price')),
+              segments: [
+                ButtonSegment(value: false, label: Text(b.t('per_unit'))),
+                ButtonSegment(value: true, label: Text(b.t('total_price'))),
               ],
               selected: {byTotal},
               onSelectionChanged: (v) => setState(() => byTotal = v.first),
@@ -642,9 +660,9 @@ class _LineDialogState extends State<_LineDialog> {
               initialValue: price,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
-                labelText: byTotal ? 'Total price for qty (₹)' : 'Custom rate per unit (₹)',
+                labelText: byTotal ? b.t('total_price') : b.t('per_unit'),
                 prefixText: '₹ ',
-                hintText: byTotal ? 'e.g. 110 for 100 pan' : 'Auto',
+                hintText: byTotal ? null : b.t('auto_price'),
               ),
               onChanged: (v) => setState(() => price = v),
             ),
@@ -652,7 +670,7 @@ class _LineDialogState extends State<_LineDialog> {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  'Rate: ₹${rupees(previewTotal)} / $unit  ·  Total: ₹${rupees(previewTotal * parsedQty)}',
+                  "${b.t('col_rate')} ₹${rupees(previewTotal)} / ${b.unit(unit)}  ·  ${b.t('total_price')} ₹${rupees(previewTotal * parsedQty)}",
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -661,7 +679,7 @@ class _LineDialogState extends State<_LineDialog> {
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(b.t('cancel'))),
         FilledButton(
           onPressed: () {
             final n = int.tryParse(qty);
@@ -684,7 +702,7 @@ class _LineDialogState extends State<_LineDialog> {
               Navigator.pop(context, CartLine(p, unit, n, paise(price)));
             }
           },
-          child: Text(widget.old == null ? 'Add' : 'Update'),
+          child: Text(b.t(widget.old == null ? 'add' : 'update')),
         ),
       ],
     );

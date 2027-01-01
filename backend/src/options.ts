@@ -15,10 +15,11 @@ import sharp from 'sharp';
 import { Actor, audit } from './db.js';
 import { Prisma } from './generated/prisma/client.js';
 import { clean, Optional, Text, Whole } from './validation.js';
+import { numericPacks, packUnits, priceForUnits, productResponse, StockQuantity } from './stock.js';
 
 export class Pack {
   @Text(24) unit!: string;
-  @Whole(2) factor!: number;
+  @StockQuantity(0.001) factor!: number;
 }
 export class Rate {
   @Text(24) unit!: string;
@@ -184,7 +185,7 @@ export async function saveOptions(
     purchasePaise,
     sellingPaise,
     wholesalePaise,
-    packs,
+    packs: numericPacks(packs),
     rates,
   });
   if (!previous || JSON.stringify(prices(previous)) !== JSON.stringify(prices(saved))) {
@@ -192,7 +193,7 @@ export async function saveOptions(
   }
   await audit(tx, actor, previous ? 'PRODUCT_UPDATED' : 'PRODUCT_CREATED', productId);
   const { nameKey, ...response } = saved;
-  return response;
+  return productResponse(response);
 }
 
 export class Quantity {
@@ -232,10 +233,7 @@ export function priceSelection(
     used.add(pack.unit);
     if (line.overridePaise !== undefined && !['OWNER', 'ADMIN'].includes(actor.role))
       throw new ForbiddenException('Only an owner or admin can change the rate.');
-    const qty = pack.factor * line.quantity;
-    if (!Number.isSafeInteger(qty) || qty + baseQuantity > 2147483647)
-      throw new BadRequestException('Quantity too large.');
-    baseQuantity += qty;
+    baseQuantity = packUnits(pack.factor, line.quantity, baseQuantity);
     const rule =
       input.mode === 'SELLING'
         ? undefined
@@ -250,7 +248,7 @@ export function priceSelection(
     const pricePaise =
       line.overridePaise ??
       rule?.pricePaise ??
-      (input.mode === 'SELLING' ? product.sellingPaise : product.wholesalePaise) * pack.factor;
+      priceForUnits(input.mode === 'SELLING' ? product.sellingPaise : product.wholesalePaise, pack.factor);
     const amountPaise = pricePaise * line.quantity;
     totalPaise += amountPaise;
     if (!Number.isSafeInteger(totalPaise)) throw new BadRequestException('Amount too large.');
@@ -264,7 +262,7 @@ export function priceSelection(
             : input.mode;
     return {
       unit: pack.unit,
-      factor: pack.factor,
+      factor: Number(pack.factor),
       quantity: line.quantity,
       pricePaise,
       amountPaise,
@@ -275,7 +273,7 @@ export function priceSelection(
     lines,
     totalPaise,
     baseQuantity,
-    stock: product.stock,
-    remaining: product.stock - baseQuantity,
+    stock: product.stock.toNumber(),
+    remaining: product.stock.minus(baseQuantity).toNumber(),
   };
 }

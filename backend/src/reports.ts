@@ -17,6 +17,8 @@ import type { Response } from 'express';
 import { Current, Roles } from './access.js';
 import { Actor, Database } from './db.js';
 import { Optional } from './validation.js';
+import { priceForUnits } from './stock.js';
+import { Prisma } from './generated/prisma/client.js';
 
 const IST_OFFSET_MS = 330 * 60 * 1000;
 
@@ -215,7 +217,7 @@ export class ReportsController {
     const unpaidInvoicesCount = invoices.filter((i) => i.duePaise === i.totalPaise).length;
     const cogsPaise = invoices.reduce((s, inv) => {
       const costs = (inv.costs as { purchasePaise: number; units: number }[]) ?? [];
-      return s + costs.reduce((cs, c) => cs + (c.purchasePaise ?? 0) * (c.units ?? 0), 0);
+      return s + costs.reduce((cs, c) => cs + priceForUnits(c.purchasePaise ?? 0, c.units ?? 0), 0);
     }, 0);
 
     const paymentsAgg = await this.db.receipt.aggregate({
@@ -238,7 +240,7 @@ export class ReportsController {
       custMap.set(inv.customerId ?? 'walk-in', prevC);
       for (const l of (det?.lines as any[]) ?? []) {
         const prevP = prodMap.get(l.productId) ?? { name: l.name, qty: 0, revenuePaise: 0 };
-        prevP.qty += l.factor * l.quantity;
+        prevP.qty = new Prisma.Decimal(l.factor).times(l.quantity).plus(prevP.qty).toNumber();
         prevP.revenuePaise += l.totalPaise;
         prodMap.set(l.productId, prevP);
       }
@@ -281,7 +283,7 @@ export class ReportsController {
       SELECT COUNT(*)::int AS total,
         (COUNT(*) FILTER (WHERE stock > 0 AND stock <= "minStock"))::int AS low,
         (COUNT(*) FILTER (WHERE stock = 0))::int AS out,
-        COALESCE(SUM(stock::numeric * "purchasePaise"), 0)::text AS value
+        ROUND(COALESCE(SUM(stock * "purchasePaise"), 0))::text AS value
       FROM products WHERE active`;
 
     const [custDue] = await this.db.$queryRaw<{ due: string }[]>`
@@ -385,7 +387,7 @@ export class ReportsController {
       for (const inv of invoices) {
         for (const l of ((inv.details as any)?.lines ?? []) as any[]) {
           const prev = map.get(l.productId) ?? { name: l.name, sku: l.sku, qty: 0, amount: 0 };
-          prev.qty += l.factor * l.quantity;
+          prev.qty = new Prisma.Decimal(l.factor).times(l.quantity).plus(prev.qty).toNumber();
           prev.amount += l.totalPaise;
           map.set(l.productId, prev);
         }
@@ -493,10 +495,10 @@ export class ReportsController {
         rows: products.map((p) => [
           p.name,
           p.sku,
-          p.stock,
-          p.minStock,
+          p.stock.toNumber(),
+          p.minStock.toNumber(),
           p.baseUnit,
-          p.stock === 0 ? 'OUT' : p.stock <= p.minStock ? 'LOW' : 'OK',
+          p.stock.isZero() ? 'OUT' : p.stock.lte(p.minStock) ? 'LOW' : 'OK',
         ]),
       };
     }
@@ -513,7 +515,7 @@ export class ReportsController {
         headers: ['Product', 'Delta', 'Unit', 'Reason', 'User', 'Date'],
         rows: list.map((m) => [
           m.product.name,
-          m.delta,
+          m.delta.toNumber(),
           m.product.baseUnit,
           m.reason,
           m.user.username,

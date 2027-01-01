@@ -11,6 +11,7 @@ import { salesTests } from './sales.js';
 import { operationsTests } from './operations.js';
 import { smartTests } from './smart.js';
 import { udhaarTests } from './udhaar.js';
+import { fractionalStockTests } from './fractional-stock.js';
 
 export async function runTests(app: INestApplication) {
   const base = (await app.getUrl()) + '/api/v1';
@@ -251,4 +252,5 @@ export async function runTests(app: INestApplication) {
   await operationsTests(base, request, token, billing);
   await smartTests(base, request, token, billing);
   await udhaarTests(base, request, token, billing);
+  await fractionalStockTests(request, token, billing);
 }

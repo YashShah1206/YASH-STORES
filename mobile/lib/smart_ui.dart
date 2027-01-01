@@ -1,4 +1,6 @@
 import 'brand.dart';
+import 'l10n.dart';
+import 'bill_language.dart';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -452,9 +454,12 @@ class _SmartToolsState extends ConsumerState<SmartToolsScreen> {
               subtitle: Text(
                 rows(item['matches']).isEmpty
                     ? 'No confident match found'
-                    : rows(
-                        item['matches'],
-                      ).map((m) => "${m['name']} [${m['matchedUnit']}]").join(', '),
+                    : rows(item['matches'])
+                          .map(
+                            (m) =>
+                                "${BillLanguage(ref.watch(langProvider)).product(m)} [${BillLanguage(ref.watch(langProvider)).unit(m['matchedUnit'])}]",
+                          )
+                          .join(', '),
               ),
               trailing: item['confident'] == true
                   ? const Icon(Icons.check_circle_outline)
@@ -497,7 +502,7 @@ class _SmartToolsState extends ConsumerState<SmartToolsScreen> {
                 fit: BoxFit.cover,
               ),
             ),
-            title: Text(m['name']),
+            title: Text(BillLanguage(ref.watch(langProvider)).product(m)),
             subtitle: Text("SKU ${m['sku']}  ·  Confidence ${(m['confidence'] * 100).round()}%"),
             onTap: () async {
               final p = await ref.read(apiProvider).product(m['productId']);

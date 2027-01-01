@@ -23,6 +23,7 @@ import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import org.json.JSONArray
 import java.io.File
 import java.io.FileOutputStream
 
@@ -95,7 +96,7 @@ class MainActivity : FlutterActivity() {
                                     return@setMethodCallHandler
                                 }
                                 shareHtml(
-                                    html, 794, result, pdf = call.method == "sendWhatsAppPdf",
+                                    html, A4_WIDTH, result, pdf = call.method == "sendWhatsAppPdf",
                                     caption = text, phone = phone, name = call.argument<String>("fileName"),
                                     copyCaption = call.method == "sendWhatsAppPdf" &&
                                         call.argument<Boolean>("copyCaption") == true
@@ -132,9 +133,10 @@ class MainActivity : FlutterActivity() {
                             startActivity(Intent.createChooser(send, "Share invoice"))
                             result.success(null)
                         }
-                        "sharePdfA4" -> shareHtml(invoice, 794, result, pdf = true)
-                        "sharePdfThermal" -> shareHtml(invoice, 420, result, pdf = true)
-                        "shareImage" -> shareHtml(invoice, 794, result)
+                        "sharePdfA4" -> shareHtml(invoice, A4_WIDTH, result, pdf = true)
+                        // 80 mm at 96 CSS pixels per inch.
+                        "sharePdfThermal" -> shareHtml(invoice, 302, result, pdf = true)
+                        "shareImage" -> shareHtml(invoice, A4_WIDTH, result)
                         "shareThermalImage" -> shareHtml(invoice, 420, result)
                         "print" -> printInvoice(invoice, false, false, result)
                         "printHtml" -> printInvoice(invoice, true, false, result)
@@ -147,6 +149,143 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    // WebView normally records only the visible viewport. Exports also need
+    // content below the fold, even when the WebView has never been on screen.
+    companion object {
+        private const val A4_WIDTH = 794
+
+        init {
+            WebView.enableSlowWholeDocumentDraw()
+        }
+    }
+
+    private fun renderInvoice(
+        html: String,
+        cssWidth: Int,
+        result: MethodChannel.Result,
+        paginated: Boolean,
+        keepForPrint: Boolean = false,
+        ready: (WebView, A4InvoicePages?) -> Unit
+    ) {
+        printView?.destroy()
+        val page = WebView(this)
+        printView = page
+        rendering = true
+        val density = resources.displayMetrics.density
+        val width = kotlin.math.round(cssWidth * density).toInt()
+        val handler = Handler(Looper.getMainLooper())
+        var sheets: A4InvoicePages? = null
+
+        fun resize(height: Int) {
+            page.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+            )
+            page.layout(0, 0, width, height)
+        }
+
+        fun release() {
+            printView = null
+            page.destroy()
+        }
+
+        val timeout = Runnable {
+            if (printView === page && rendering) {
+                rendering = false
+                release()
+                result.error("TIMEOUT", "Invoice layout did not finish. Please retry.", null)
+            }
+        }
+
+        fun finish(error: String? = null) {
+            if (printView !== page || !rendering) return
+            handler.removeCallbacks(timeout)
+            rendering = false
+            var retain = false
+            try {
+                if (error == null) {
+                    ready(page, sheets)
+                    retain = keepForPrint
+                } else {
+                    result.error("RENDER", error, null)
+                }
+            } catch (_: Exception) {
+                result.error("RENDER", "Could not prepare the invoice.", null)
+            } finally {
+                if (!retain) release()
+            }
+        }
+
+        // A detached WebView may never deliver a visual-state callback. Wait
+        // for the renderer to report the whole document, resize, then allow
+        // two separate UI turns with stable dimensions before capturing it.
+        fun awaitLayout(stable: Int = 0) {
+            handler.postDelayed({
+                if (printView !== page || !rendering) return@postDelayed
+                try {
+                    val content = page.contentHeight
+                    when {
+                        content <= 0 || content + 1 < (sheets?.contentHeight ?: 0) -> awaitLayout()
+                        // Some WebViews include the viewport in contentHeight.
+                        // Add slack only when the document exceeds it.
+                        content * density > page.height + density -> {
+                            resize(kotlin.math.ceil((content + 12) * density).toInt())
+                            page.invalidate()
+                            awaitLayout()
+                        }
+                        stable < 1 -> awaitLayout(stable + 1)
+                        else -> finish()
+                    }
+                } catch (_: Exception) {
+                    finish("Could not render the complete invoice.")
+                }
+            }, 250L)
+        }
+
+        handler.postDelayed(timeout, 20000)
+        try {
+            page.setBackgroundColor(Color.WHITE)
+            page.settings.apply {
+                // Only internally generated A4 HTML uses the nonce-protected
+                // pagination script. No JavaScript bridge or external resources.
+                javaScriptEnabled = paginated
+                allowFileAccess = false
+                allowContentAccess = false
+                blockNetworkLoads = true
+                useWideViewPort = false
+                loadWithOverviewMode = false
+                textZoom = 100
+            }
+            resize((100 * density).toInt())
+            page.webViewClient = object : WebViewClient() {
+                private var started = false
+                override fun onPageFinished(view: WebView, url: String) {
+                    if (started || view !== printView) return
+                    started = true
+                    if (!paginated) {
+                        awaitLayout()
+                        return
+                    }
+                    view.evaluateJavascript(
+                        "[Number(document.body.dataset.pages || 0), document.body.offsetHeight]"
+                    ) { raw ->
+                        if (view !== printView || !rendering) return@evaluateJavascript
+                        try {
+                            val layout = JSONArray(raw)
+                            sheets = A4InvoicePages(view, layout.getInt(0), layout.getInt(1))
+                            awaitLayout()
+                        } catch (_: Exception) {
+                            finish("The complete invoice could not fit on the A4 pages.")
+                        }
+                    }
+                }
+            }
+            page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+        } catch (_: Exception) {
+            finish("Could not load the invoice.")
+        }
+    }
+
     private fun shareHtml(
         html: String,
         cssWidthDp: Int,
@@ -157,101 +296,46 @@ class MainActivity : FlutterActivity() {
         name: String? = null,
         copyCaption: Boolean = false
     ) {
-        printView?.destroy()
-        val page = WebView(this)
-        printView = page
-        val density = resources.displayMetrics.density
-        val width = (cssWidthDp * density).toInt()
-        page.setBackgroundColor(Color.WHITE)
-        page.settings.apply {
-            javaScriptEnabled = false
-            allowFileAccess = false
-            allowContentAccess = false
-            blockNetworkLoads = true
-            useWideViewPort = false
-            loadWithOverviewMode = false
-            textZoom = 100
-        }
-        page.layout(0, 0, width, (900 * density).toInt())
-        val handler = Handler(Looper.getMainLooper())
-        fun release() {
-            rendering = false
-            printView = null
-            page.destroy()
-        }
-        val timeout = Runnable {
-            if (printView === page) {
-                release()
-                result.error("TIMEOUT", "The invoice took too long to render.", null)
+        renderInvoice(html, cssWidthDp, result, paginated = cssWidthDp == A4_WIDTH) { view, sheets ->
+            val ext = if (pdf) "pdf" else "png"
+            val base = name?.substringBeforeLast('.')?.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                ?.takeIf { it.isNotEmpty() } ?: "Kamlesh_Stores_Invoice"
+            val dir = File(cacheDir, "invoices").apply { mkdirs() }
+            // Unique URIs prevent a previous attachment from being reused by a viewer.
+            val file = File.createTempFile("${base}_", ".$ext", dir)
+            FileOutputStream(file).use { stream ->
+                when {
+                    !pdf -> writeImage(view, stream)
+                    sheets != null -> sheets.writeTo(stream)
+                    else -> writeRollPdf(view, stream)
+                }
             }
-        }
-        page.webViewClient = object : WebViewClient() {
-            private var started = false
-            override fun onPageFinished(view: WebView, url: String) {
-                if (started || view !== printView) return
-                started = true
-                handler.postDelayed({
-                    if (view !== printView) return@postDelayed
-                    handler.removeCallbacks(timeout)
-                    try {
-                        val minimum = if (pdf && cssWidthDp == 794) (width * 1.414f).toInt()
-                            else if (pdf) (180 * density).toInt() else (width * 1.1f).toInt()
-                        val height = ((view.contentHeight + 12) * density).toInt().coerceAtLeast(minimum)
-                        view.measure(
-                            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
-                        )
-                        view.layout(0, 0, width, height)
-                        val ext = if (pdf) "pdf" else "png"
-                        val base = name?.substringBeforeLast('.')?.replace(Regex("[^a-zA-Z0-9_-]"), "_")
-                            ?.takeIf { it.isNotEmpty() } ?: "Kamlesh_Stores_Invoice"
-                        val dir = File(cacheDir, "invoices").apply { mkdirs() }
-                        val file = File(dir, "$base.$ext")
-                        FileOutputStream(file).use { stream ->
-                            if (pdf) writePdf(view, stream, if (cssWidthDp == 794) 595 else 420)
-                            else writeImage(view, stream)
-                        }
-                        val uri = FileProvider.getUriForFile(
-                            this@MainActivity, "${packageName}.fileprovider", file
-                        )
-                        val mime = if (pdf) "application/pdf" else "image/png"
-                        val send = InvoiceSharing.fileIntent(uri, mime, caption, phone)
-                        if (phone == null) {
-                            startActivity(Intent.createChooser(send, "Share invoice"))
-                            result.success(null)
-                        } else {
-                            // Some WhatsApp builds ignore captions on documents. Only the
-                            // explicit copy-and-share action may change the clipboard.
-                            val copied = !copyCaption || caption.isNullOrBlank() || runCatching {
-                                requireNotNull(getSystemService(ClipboardManager::class.java))
-                                    .setPrimaryClip(ClipData.newPlainText("Kamlesh Stores", caption))
-                            }.isSuccess
-                            InvoiceSharing.open(
-                                this@MainActivity, InvoiceSharing.directedFiles(send), result, copied
-                            )
-                        }
-                    } catch (_: Exception) {
-                        result.error(if (pdf) "PDF" else "IMAGE", "Could not prepare the invoice.", null)
-                    } finally {
-                        release()
-                    }
-                }, 400)
+            val uri = FileProvider.getUriForFile(
+                this@MainActivity, "${packageName}.fileprovider", file
+            )
+            val mime = if (pdf) "application/pdf" else "image/png"
+            val send = InvoiceSharing.fileIntent(uri, mime, caption, phone)
+            if (phone == null) {
+                startActivity(Intent.createChooser(send, "Share invoice"))
+                result.success(null)
+            } else {
+                // Some WhatsApp builds ignore captions on documents. Only the
+                // explicit copy-and-share action may change the clipboard.
+                val copied = !copyCaption || caption.isNullOrBlank() || runCatching {
+                    requireNotNull(getSystemService(ClipboardManager::class.java))
+                        .setPrimaryClip(ClipData.newPlainText("Kamlesh Stores", caption))
+                }.isSuccess
+                InvoiceSharing.open(
+                    this@MainActivity, InvoiceSharing.directedFiles(send), result, copied
+                )
             }
-        }
-        rendering = true
-        handler.postDelayed(timeout, 15000)
-        try {
-            page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
-        } catch (e: Exception) {
-            handler.removeCallbacks(timeout)
-            release()
-            throw e
         }
     }
 
-    private fun writePdf(view: WebView, stream: FileOutputStream, width: Int) {
+    private fun writeRollPdf(view: WebView, stream: FileOutputStream) {
+        val width = 227 // 80 mm at 72 PDF points per inch.
         val scale = width.toFloat() / view.width
-        val height = (view.height * scale).toInt().coerceAtLeast(320)
+        val height = kotlin.math.ceil(view.height * scale).toInt().coerceAtLeast(1)
         val doc = PdfDocument()
         try {
             val page = doc.startPage(PdfDocument.PageInfo.Builder(width, height, 1).create())
@@ -290,41 +374,6 @@ class MainActivity : FlutterActivity() {
         isThermalRoll: Boolean,
         result: MethodChannel.Result
     ) {
-        printView?.destroy()
-        val page = WebView(this)
-        printView = page
-        page.settings.apply {
-            javaScriptEnabled = false
-            allowFileAccess = false
-            allowContentAccess = false
-            blockNetworkLoads = true
-            textZoom = 100
-        }
-        page.webViewClient = object : WebViewClient() {
-            private var started = false
-            override fun onPageFinished(view: WebView, url: String) {
-                if (started) return
-                started = true
-                try {
-                    val manager = getSystemService(PRINT_SERVICE) as PrintManager
-                    val name = "Kamlesh Stores invoice"
-                    val media = if (isThermalRoll) {
-                        PrintAttributes.MediaSize("THERMAL_80MM", "80mm Thermal Roll", 3150, 7874)
-                    } else {
-                        PrintAttributes.MediaSize.ISO_A4
-                    }
-                    val attrs = PrintAttributes.Builder()
-                        .setMediaSize(media)
-                        .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-                        .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
-                        .build()
-                    manager.print(name, view.createPrintDocumentAdapter(name), attrs)
-                    result.success(null)
-                } catch (e: Exception) {
-                    result.error("PRINT", "Could not open print service", null)
-                }
-            }
-        }
         val html = if (isHtml) {
             invoice
         } else {
@@ -332,7 +381,28 @@ class MainActivity : FlutterActivity() {
                 "<body style='padding:20px;font:16px/1.5 sans-serif;white-space:pre-wrap;overflow-wrap:anywhere'>" +
                 TextUtils.htmlEncode(invoice) + "</body></html>"
         }
-        page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+        renderInvoice(
+            html, if (isThermalRoll) 302 else A4_WIDTH, result,
+            paginated = isHtml && !isThermalRoll, keepForPrint = true
+        ) { view, sheets ->
+            val manager = getSystemService(PRINT_SERVICE) as PrintManager
+            val name = "Kamlesh Stores invoice"
+            val media = if (isThermalRoll) {
+                // Leave room for the print stylesheet's top and bottom margins.
+                val mils = (view.height * 1000f / resources.displayMetrics.density / 96f).toInt()
+                PrintAttributes.MediaSize("THERMAL_80MM", "80mm Thermal Roll", 3150,
+                    (mils + 300).coerceIn(2000, 40000))
+            } else {
+                PrintAttributes.MediaSize.ISO_A4
+            }
+            val attrs = PrintAttributes.Builder()
+                .setMediaSize(media)
+                .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+                .build()
+            manager.print(name, sheets?.printAdapter(name) ?: view.createPrintDocumentAdapter(name), attrs)
+            result.success(null)
+        }
     }
 
     @Suppress("DEPRECATION")

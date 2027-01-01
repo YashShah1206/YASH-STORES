@@ -1,4 +1,6 @@
 import 'brand.dart';
+import 'l10n.dart';
+import 'bill_language.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -133,7 +135,9 @@ class _BillingCameraScreenState extends ConsumerState<BillingCameraScreen> {
     }
     setState(() {
       addedCount += 1;
-      lastAdded = 'Added $qty × $selectedUnit of ${p.name} to bill';
+      final lang = ref.read(langProvider);
+      lastAdded =
+          'Added $qty × ${BillLanguage(lang).unit(selectedUnit)} of ${localizedProductName(p.name, p.aliases, lang)} to bill';
       selected = null;
       error = null;
     });
@@ -141,6 +145,8 @@ class _BillingCameraScreenState extends ConsumerState<BillingCameraScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(langProvider);
+    final b = BillLanguage(lang);
     final theme = Theme.of(context);
     final p = selected;
     return Scaffold(
@@ -260,10 +266,10 @@ class _BillingCameraScreenState extends ConsumerState<BillingCameraScreen> {
                       fit: BoxFit.cover,
                     ),
                   ),
-                  title: Text(m['name']),
+                  title: Text(b.product(m)),
                   subtitle: Text(
                     [
-                      if (m['brand'] != null) m['brand'],
+                      if (m['brand'] != null) localizedProductName(m['brand'], null, lang),
                       if ((m['categoryLabel'] ?? '').toString().isNotEmpty) m['categoryLabel'],
                       "Stock: ${m['stock']} ${m['baseUnit']}",
                       "₹${rupees(m['sellingPaise'])}",
@@ -300,12 +306,17 @@ class _BillingCameraScreenState extends ConsumerState<BillingCameraScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                p.name,
+                                localizedProductName(p.name, p.aliases, lang),
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              Text([?p.brand, "Stock: ${p.stock} ${p.baseUnit}"].join(' · ')),
+                              Text(
+                                [
+                                  if (p.brand != null) localizedProductName(p.brand!, null, lang),
+                                  "Stock: ${p.stock} ${b.unit(p.baseUnit)}",
+                                ].join(' · '),
+                              ),
                               Text(
                                 "Selling ₹${rupees(p.selling)}  ·  Wholesale ₹${rupees(p.wholesale)}",
                               ),
@@ -322,7 +333,9 @@ class _BillingCameraScreenState extends ConsumerState<BillingCameraScreen> {
                         for (final u in p.units)
                           DropdownMenuItem(
                             value: u['unit'] as String,
-                            child: Text("${u['unit']} (${u['factor']} ${p.baseUnit})"),
+                            child: Text(
+                              "${b.unit(u['unit'])} (${u['factor']} ${b.unit(p.baseUnit)})",
+                            ),
                           ),
                       ],
                       onChanged: (v) => setState(() => selectedUnit = v!),

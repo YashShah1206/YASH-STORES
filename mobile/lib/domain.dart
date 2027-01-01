@@ -30,6 +30,41 @@ int? paise(String value) {
 
 String rupees(int amount) => '${amount ~/ 100}.${(amount % 100).toString().padLeft(2, '0')}';
 
+String _stockDigits(String raw) => raw.trim().replaceAllMapped(RegExp(r'[૦-૯०-९]'), (match) {
+  final digit = match[0]!.codeUnitAt(0);
+  return (digit - (digit >= 0xAE6 ? 0xAE6 : 0x966)).toString();
+});
+
+// Store amounts have 3 decimal places. Pack counts remain whole numbers.
+num? stockQuantity(String raw) {
+  final text = _stockDigits(raw);
+  if (!RegExp(r'^(?:\d{1,10}(?:\.\d{0,3})?|\.\d{1,3})$').hasMatch(text)) return null;
+  final value = num.parse(text);
+  if (value > 2147483647) return null;
+  return value == value.toInt() ? value.toInt() : value;
+}
+
+// Match only explicit weights. Names like "Box 12" are entered manually.
+num? weightInKg(String base, String name) {
+  if (!const {'kg', 'kgs', 'kilogram', 'kilograms', 'કિલો', 'કિગ્રા', 'किलो', 'किग्रा'}
+      .contains(base.trim().toLowerCase())) return null;
+  final match = RegExp(
+    r'^(\d+(?:\.\d+)?|\.\d+)\s*(kg|kgs|kilograms?|કિલો|કિગ્રા|किलो|किग्रा|g|gms?|grams?|ગ્રામ|ग्राम)$',
+  ).firstMatch(_stockDigits(name).toLowerCase());
+  if (match == null) return null;
+  final value = stockQuantity(match[1]!);
+  if (value == null) return null;
+  if (!const {'g','gm','gms','gram','grams','ગ્રામ','ग्राम'}.contains(match[2])) return value;
+  if (value is! int) return null;
+  return value % 1000 == 0 ? value ~/ 1000 : value / 1000;
+}
+
+String packSize(num factor) => factor == factor.toInt()
+    ? factor.toInt().toString()
+    : factor.toStringAsFixed(3);
+
+int fullPacks(num stock, num factor) => (stock * 1000).round() ~/ (factor * 1000).round();
+
 class Member {
   Member(Json data)
     : id = data['id'],
@@ -104,7 +139,8 @@ class Product {
   ];
   final String? categoryId, brand, description;
   final int? purchase;
-  final int selling, wholesale, stock, minimum, version;
+  final int selling, wholesale, version;
+  final num stock, minimum;
   final bool active;
 }
 
