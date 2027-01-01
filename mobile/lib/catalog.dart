@@ -297,61 +297,133 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
                     ),
                   );
                 }
-                return RefreshIndicator(
-                  onRefresh: () => ref.refresh(productsProvider(filter).future),
-                  child: LayoutBuilder(
-                    builder: (ctx, constraints) {
-                      final w = constraints.maxWidth;
-                      final cols = w >= 900 ? 4 : w >= 620 ? 3 : 2;
-                      return GridView.builder(
-                        key: ValueKey(filter),
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(12, 6, 12, 100),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: cols,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 12,
-                          mainAxisExtent: 268,
-                        ),
-                        itemCount: data.items.length +
-                            (offset > 0 || offset + data.items.length < data.total ? 1 : 0),
-                        itemBuilder: (ctx, i) {
-                          if (i == data.items.length) {
-                            return Card(
-                              margin: EdgeInsets.zero,
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  if (offset > 0)
-                                    TextButton.icon(
-                                      onPressed: () => setState(() => offset -= 30),
-                                      icon: const Icon(Icons.chevron_left),
-                                      label: const Text('Previous'),
-                                    ),
-                                  if (offset + data.items.length < data.total)
-                                    TextButton.icon(
-                                      onPressed: () => setState(() => offset += 30),
-                                      icon: const Icon(Icons.chevron_right),
-                                      label: const Text('Next 30'),
-                                    ),
-                                ],
+                final totalPages = (data.total / 30).ceil().clamp(1, 9999);
+                final currentPage = (offset ~/ 30) + 1;
+                return Column(
+                  children: [
+                    Expanded(
+                      child: RefreshIndicator(
+                        onRefresh: () => ref.refresh(productsProvider(filter).future),
+                        child: LayoutBuilder(
+                          builder: (ctx, constraints) {
+                            final w = constraints.maxWidth;
+                            final cols = w >= 900 ? 4 : w >= 620 ? 3 : 2;
+                            return GridView.builder(
+                              key: ValueKey(filter),
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: EdgeInsets.fromLTRB(
+                                12,
+                                6,
+                                12,
+                                totalPages > 1 ? 12 : 96,
                               ),
+                              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: cols,
+                                crossAxisSpacing: 10,
+                                mainAxisSpacing: 12,
+                                mainAxisExtent: 268,
+                              ),
+                              itemCount: data.items.length,
+                              itemBuilder: (ctx, i) {
+                                final item = data.items[i];
+                                return ProductCard(
+                                  item,
+                                  onTap: () => open(item),
+                                  inventory: inventory,
+                                  selecting: widget.select != null,
+                                );
+                              },
                             );
-                          }
-                          final item = data.items[i];
-                          return ProductCard(
-                            item,
-                            onTap: () => open(item),
-                            inventory: inventory,
-                            selecting: widget.select != null,
-                          );
-                        },
-                      );
-                    },
-                  ),
+                          },
+                        ),
+                      ),
+                    ),
+                    if (totalPages > 1)
+                      _PaginationBar(
+                        page: currentPage,
+                        totalPages: totalPages,
+                        onSelect: (p) => setState(() => offset = (p - 1) * 30),
+                      ),
+                  ],
                 );
               },
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PaginationBar extends StatelessWidget {
+  const _PaginationBar({
+    required this.page,
+    required this.totalPages,
+    required this.onSelect,
+  });
+  final int page;
+  final int totalPages;
+  final ValueChanged<int> onSelect;
+
+  List<int> _visiblePages() {
+    if (totalPages <= 5) return [for (var i = 1; i <= totalPages; i++) i];
+    final start = (page - 2).clamp(1, totalPages - 4);
+    return [for (var i = start; i < start + 5; i++) i];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final pages = _visiblePages();
+    return Container(
+      height: 50,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          IconButton(
+            tooltip: 'Previous page',
+            visualDensity: VisualDensity.compact,
+            onPressed: page > 1 ? () => onSelect(page - 1) : null,
+            icon: const Icon(Icons.chevron_left_rounded, size: 22),
+          ),
+          for (final p in pages)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: p == page ? null : () => onSelect(p),
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: p == page ? colors.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: p == page ? colors.primary : colors.outlineVariant,
+                    ),
+                  ),
+                  child: Text(
+                    '$p',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: p == page ? colors.onPrimary : colors.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          IconButton(
+            tooltip: 'Next page',
+            visualDensity: VisualDensity.compact,
+            onPressed: page < totalPages ? () => onSelect(page + 1) : null,
+            icon: const Icon(Icons.chevron_right_rounded, size: 22),
           ),
         ],
       ),
@@ -407,10 +479,17 @@ class ProductCard extends ConsumerWidget {
                             color: colors.onSurfaceVariant.withValues(alpha: .55),
                           ),
                         )
-                      : Image.memory(
-                          base64Decode(item.photos.first['thumb']),
-                          fit: BoxFit.cover,
-                          gaplessPlayback: true,
+                      : ColoredBox(
+                          color: Colors.white,
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Image.memory(
+                              base64Decode(item.photos.first['thumb']),
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.high,
+                              gaplessPlayback: true,
+                            ),
+                          ),
                         ),
                   Positioned(
                     left: 8,

@@ -92,8 +92,8 @@ export async function processPhotos(input: Options) {
         .toBuffer();
       const thumb = (
         await sharp(data)
-          .resize(100, 100, { fit: 'contain', background: '#ffffff' })
-          .jpeg({ quality: 70 })
+          .resize(360, 360, { fit: 'contain', background: '#ffffff' })
+          .jpeg({ quality: 86, mozjpeg: true })
           .toBuffer()
       ).toString('base64');
       images.push({ data: Buffer.from(data), thumb });
