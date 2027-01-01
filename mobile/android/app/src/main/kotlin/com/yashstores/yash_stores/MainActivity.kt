@@ -1,5 +1,7 @@
 package com.yashstores.yash_stores
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -12,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.speech.RecognizerIntent
 import android.text.TextUtils
 import android.view.View
 import android.webkit.WebView
@@ -26,9 +29,48 @@ import java.io.FileOutputStream
 class MainActivity : FlutterActivity() {
     private var printView: WebView? = null
     private var rendering = false
+    private var pendingVoiceResult: MethodChannel.Result? = null
+    private val VOICE_REQUEST_CODE = 4201
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "yash_stores/voice")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "listen") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                if (pendingVoiceResult != null) {
+                    result.error("BUSY", "Microphone is already listening.", null)
+                    return@setMethodCallHandler
+                }
+                val lang = call.argument<String>("language") ?: "auto"
+                val locale = if (lang == "auto") "en-IN" else lang
+                val prompt = when (lang) {
+                    "gu-IN" -> "બોલો: દા.ત. 5 બોક્સ મસાલા"
+                    "hi-IN" -> "बोलें: उदा. 5 बॉक्स मसाला"
+                    else -> "Speak items, e.g. 5 boxes masala"
+                }
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, locale)
+                    putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
+                }
+                try {
+                    pendingVoiceResult = result
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(intent, VOICE_REQUEST_CODE)
+                } catch (_: ActivityNotFoundException) {
+                    pendingVoiceResult = null
+                    result.error("NO_SPEECH", "Voice recognition is not available on this phone.", null)
+                } catch (_: Exception) {
+                    pendingVoiceResult = null
+                    result.error("MIC_ERROR", "Could not start the microphone.", null)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "yash_stores/invoices")
             .setMethodCallHandler { call, result ->
                 try {
@@ -291,6 +333,21 @@ class MainActivity : FlutterActivity() {
                 TextUtils.htmlEncode(invoice) + "</body></html>"
         }
         page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == VOICE_REQUEST_CODE) {
+            val callback = pendingVoiceResult
+            pendingVoiceResult = null
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                val matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                callback?.success(matches?.firstOrNull()?.trim())
+            } else {
+                callback?.success(null)
+            }
+        }
     }
 
     override fun onDestroy() {

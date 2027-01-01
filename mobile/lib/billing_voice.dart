@@ -1,4 +1,5 @@
 import 'brand.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'api.dart';
@@ -34,11 +35,43 @@ class BillingVoiceScreen extends ConsumerStatefulWidget {
 }
 
 class _BillingVoiceScreenState extends ConsumerState<BillingVoiceScreen> {
+  static const _voiceChannel = MethodChannel('yash_stores/voice');
   final textCtrl = TextEditingController();
   String language = 'auto';
+  bool listening = false;
   bool busy = false;
   String? error;
   List<_DraftVoiceItem> items = [];
+
+  Future<void> listen() async {
+    if (listening || busy) return;
+    setState(() {
+      listening = true;
+      error = null;
+    });
+    try {
+      final spoken = await _voiceChannel.invokeMethod<String>('listen', {
+        'language': language,
+      });
+      if (!mounted) return;
+      if (spoken != null && spoken.trim().isNotEmpty) {
+        textCtrl.text = spoken.trim();
+        setState(() => listening = false);
+        await parse();
+        return;
+      }
+    } on PlatformException catch (e) {
+      if (mounted) {
+        setState(() => error = e.message ?? 'Could not start voice recognition.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => error = 'Could not start the microphone. Try typing or using the keyboard mic.');
+      }
+    } finally {
+      if (mounted) setState(() => listening = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -169,17 +202,36 @@ class _BillingVoiceScreenState extends ConsumerState<BillingVoiceScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          const StorePanel(
+          StorePanel(
             shop: false,
-            padding: EdgeInsets.all(16),
-            child: Row(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(Icons.graphic_eq_rounded, size: 32, color: brass),
-                SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    'Tap the keyboard mic and say the quantity, pack size and product name.',
-                    style: TextStyle(color: Colors.white, height: 1.4),
+                const Row(
+                  children: [
+                    Icon(Icons.graphic_eq_rounded, size: 32, color: brass),
+                    SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        'Tap Speak and say quantity, unit and product name (e.g. "5 boxes masala").',
+                        style: TextStyle(color: Colors.white, height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: brass,
+                    foregroundColor: const Color(0xFF0B343A),
+                    minimumSize: const Size(0, 50),
+                  ),
+                  onPressed: (listening || busy) ? null : listen,
+                  icon: Icon(listening ? Icons.hearing : Icons.mic_rounded),
+                  label: Text(
+                    listening ? 'Listening…' : 'Tap to Speak',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
               ],
