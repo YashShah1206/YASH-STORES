@@ -615,7 +615,7 @@ String invoiceText(Json invoice, {AppLang lang = AppLang.en}) {
     divider,
     for (final entry in lines.asMap().entries) ...[
       "${entry.key + 1}. ${b.product(entry.value)}",
-      "   ${entry.value['quantity']} ${b.unit(entry.value['unit'])} × ₹${_billAmount(entry.value['pricePaise'])} = ₹${_billAmount(entry.value['amountPaise'])}",
+      "   1 ${b.unit(entry.value['unit'])}  ₹${_billAmount(entry.value['pricePaise'])} × ${entry.value['quantity']} = ₹${_billAmount(entry.value['amountPaise'])}",
       if (entry.value['hsn'] != null) _taxLine(entry.value, b),
     ],
     divider,
@@ -679,7 +679,7 @@ String premiumBillMessage(Json invoice, AppLang lang) {
               final l = e.value;
               final name = b.product(l);
               return '▫️ *${e.key + 1}. $name*\n'
-                  '     ${l['quantity']} ${b.unit(l['unit'])}  ×  ₹${_billAmount(l['pricePaise'])}  =  *₹${_billAmount(l['amountPaise'])}*';
+                  '     1 ${b.unit(l['unit'])}  ₹${_billAmount(l['pricePaise'])} × ${l['quantity']} = *₹${_billAmount(l['amountPaise'])}*';
             })
             .join('\n\n');
   final footer = switch (lang) {
@@ -889,7 +889,7 @@ class InvoiceBody extends StatelessWidget {
                     size: 14,
                   ),
                   Text(
-                    "${line['quantity']} ${b.unit(line['unit'])} × ₹${_billAmount(line['pricePaise'])}",
+                    "1 ${b.unit(line['unit'])}  ₹${_billAmount(line['pricePaise'])} × ${line['quantity']} = ₹${_billAmount(line['amountPaise'])}",
                     style: note,
                   ),
                   if (line['hsn'] != null) Text(_taxLine(line, b), style: note),
@@ -1003,7 +1003,7 @@ String invoiceHtml(Json invoice, {AppLang lang = AppLang.en}) {
       <tr>
         <td class="c">${i + 1}</td>
         <td class="c">${_escHtml(l['hsn'] ?? '-')}</td>
-        <td><strong>${_escHtml(b.product(l))}</strong><br/><span class="muted">${_escHtml(b.unit(l['unit']))}${l['hsn'] != null ? ' · ${b.t('gst_code')} ${rupees(l['bps'])}%' : ''}</span></td>
+        <td><strong>${_escHtml(b.product(l))}</strong><br/><span class="muted">1 ${_escHtml(b.unit(l['unit']))} · ₹${_billAmount(l['pricePaise'])} × ${_escHtml(l['quantity'])} = ₹${_billAmount(l['amountPaise'])}${l['hsn'] != null ? ' · ${b.t('hsn_code')} ${_escHtml(l['hsn'])} (${rupees(l['bps'])}%)' : ''}</span></td>
         <td class="r">${_escHtml(l['quantity'])}</td>
         <td class="r">${_billAmount(l['pricePaise'])}</td>
         <td class="r"><strong>${_billAmount(l['amountPaise'])}</strong></td>
@@ -1222,7 +1222,7 @@ String thermalInvoiceHtml(Json invoice, {AppLang lang = AppLang.en}) {
     final l = e.value;
     return '''
         <tr>
-          <td class="item">${e.key + 1}. <strong>${_escHtml(b.product(l))}</strong><br/><span class="muted">${_escHtml(b.unit(l['unit']))}${l['hsn'] != null ? ' · ${b.t('hsn_code')} ${_escHtml(l['hsn'])}' : ''}</span></td>
+          <td class="item">${e.key + 1}. <strong>${_escHtml(b.product(l))}</strong><br/><span class="muted">1 ${_escHtml(b.unit(l['unit']))} · ₹${_billAmount(l['pricePaise'])} × ${_escHtml(l['quantity'])} = ₹${_billAmount(l['amountPaise'])}${l['hsn'] != null ? ' · ${b.t('hsn_code')} ${_escHtml(l['hsn'])}' : ''}</span></td>
           <td class="r">${_escHtml(l['quantity'])}</td>
           <td class="r">${_billAmount(l['pricePaise'])}</td>
           <td class="r"><strong>${_billAmount(l['amountPaise'])}</strong></td>

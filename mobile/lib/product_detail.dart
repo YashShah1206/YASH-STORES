@@ -2,6 +2,7 @@ import 'brand.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 import 'api.dart';
 import 'catalog.dart';
@@ -182,6 +183,67 @@ class ProductDetail extends ConsumerWidget {
     }
   }
 
+  Future<void> _addPhoto(
+    BuildContext context,
+    WidgetRef ref,
+    Product p,
+    ImageSource source,
+  ) async {
+    try {
+      final file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1000,
+        maxHeight: 1000,
+        imageQuality: 75,
+        requestFullMetadata: false,
+      );
+      if (file == null || !context.mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!context.mounted) return;
+      if (bytes.length > 1048576) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Choose a JPEG, PNG or WebP photo under 1 MB.')),
+        );
+        return;
+      }
+      final api = ref.read(apiProvider);
+      await api.saveProduct(p.id, {
+        'name': p.name,
+        'sku': p.sku,
+        'barcode': p.barcode,
+        'brand': p.brand,
+        'description': p.description,
+        'categoryId': p.categoryId,
+        'hsn': p.hsn,
+        'gstBps': p.gstBps,
+        'inclusive': p.inclusive,
+        'purchasePaise': p.purchase ?? 0,
+        'sellingPaise': p.selling,
+        'wholesalePaise': p.wholesale,
+        'minStock': p.minimum,
+        'active': p.active,
+        'version': p.version,
+        'aliases': p.aliases,
+        'packs': p.packs,
+        'rates': p.rates,
+        'photoIds': [for (final img in p.photos) img['id']],
+        'uploads': [base64Encode(bytes)],
+      });
+      ref.invalidate(productsProvider);
+      ref.invalidate(summaryProvider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Photo added.')),
+        );
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+      }
+    }
+  }
+
   Future<void> _deleteProductDialog(
     BuildContext context,
     WidgetRef ref,
@@ -330,6 +392,26 @@ class ProductDetail extends ConsumerWidget {
                         child: Image.memory(base64Decode(image['thumb']), width: 88, height: 88),
                       ),
                     ),
+                ],
+              ),
+            ),
+          if (canEdit && p.photos.length < 5)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 4),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => _addPhoto(context, ref, p, ImageSource.camera),
+                    icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                    label: const Text('Add photo (Camera)'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _addPhoto(context, ref, p, ImageSource.gallery),
+                    icon: const Icon(Icons.image_outlined, size: 18),
+                    label: const Text('Gallery'),
+                  ),
                 ],
               ),
             ),

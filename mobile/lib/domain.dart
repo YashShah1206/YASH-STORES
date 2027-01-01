@@ -2,10 +2,29 @@ typedef Json = Map<String, dynamic>;
 List<Json> rows(dynamic data) => (data as List? ?? []).cast<Json>().toList();
 
 // Convert the typed rupee value without floating-point rounding.
+// Accepts decimals like 100.5, .50, 100., commas (1,250.50), and GU/HI digits.
 int? paise(String value) {
-  final match = RegExp(r'^(\d{1,8})(?:\.(\d{1,2}))?$').firstMatch(value.trim());
+  const gu = '૦૧૨૩૪૫૬૭૮૯';
+  const hi = '०१२३४५६७८९';
+  final buf = StringBuffer();
+  for (final ch in value.trim().replaceAll(',', '').replaceAll('₹', '').replaceAll(' ', '').split('')) {
+    final gi = gu.indexOf(ch);
+    final hiIdx = hi.indexOf(ch);
+    if (gi >= 0) {
+      buf.write(gi);
+    } else if (hiIdx >= 0) {
+      buf.write(hiIdx);
+    } else {
+      buf.write(ch);
+    }
+  }
+  final normalized = buf.toString();
+  final match = RegExp(r'^(\d{0,8})(?:\.(\d{0,2}))?$').firstMatch(normalized);
   if (match == null) return null;
-  final amount = int.parse(match[1]!) * 100 + int.parse((match[2] ?? '').padRight(2, '0'));
+  final whole = match[1]!;
+  final frac = match[2] ?? '';
+  if (whole.isEmpty && frac.isEmpty) return null;
+  final amount = (whole.isEmpty ? 0 : int.parse(whole)) * 100 + int.parse(frac.padRight(2, '0'));
   return amount <= 2147483647 ? amount : null;
 }
 

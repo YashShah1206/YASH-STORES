@@ -111,6 +111,11 @@ void main() {
       await tap(find.byKey(const Key('whatsappSummary')));
       expect(calls.last.method, 'sendWhatsAppText');
       expect(calls.last.arguments, {'phone': '919876543210', 'text': thanks});
+      await tester.scrollUntilVisible(
+        find.text('+919876543210'),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tap(find.text('+919876543210'));
       await tester.enterText(field, '9876543211');
       await tap(find.text('Use number'));

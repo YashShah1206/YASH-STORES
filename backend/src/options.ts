@@ -80,8 +80,9 @@ export async function processPhotos(input: Options) {
   const images: { data: Buffer<ArrayBuffer>; thumb: string }[] = [];
   for (const upload of input.uploads ?? []) {
     try {
-      const raw = Buffer.from(upload, 'base64');
-      if (raw.length > 1048576 || raw.toString('base64') !== upload) throw new Error();
+      const cleaned = upload.replace(/\s+/g, '');
+      const raw = Buffer.from(cleaned, 'base64');
+      if (!raw.length || raw.length > 1048576 || raw.toString('base64') !== cleaned) throw new Error();
       const image = sharp(raw, { limitInputPixels: 16000000, failOn: 'error' });
       if (!['jpeg', 'png', 'webp'].includes((await image.metadata()).format ?? '')) throw new Error();
       const data = await image

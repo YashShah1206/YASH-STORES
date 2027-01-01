@@ -80,12 +80,39 @@ class _ProductFormState extends ConsumerState<ProductForm> {
     setState(() {
       final list = price ? rates : packs;
       if (old == null) {
-        list.add(result);
+        if (!price && result['pricePaise'] != null) {
+          final packPrice = result.remove('pricePaise') as int;
+          list.add(result);
+          rates.removeWhere(
+            (r) => r['unit'] == result['unit'] && r['minimum'] == 1 && (r['retailer'] ?? '') == '',
+          );
+          rates.add({
+            'unit': result['unit'],
+            'minimum': 1,
+            'pricePaise': packPrice,
+            'retailer': '',
+          });
+        } else {
+          result.remove('pricePaise');
+          list.add(result);
+        }
       } else {
+        final packPrice = !price ? result.remove('pricePaise') as int? : null;
         list[list.indexOf(old)] = result;
         if (!price) {
           for (final r in rates) {
             if (r['unit'] == old['unit']) r['unit'] = result['unit'];
+          }
+          if (packPrice != null) {
+            rates.removeWhere(
+              (r) => r['unit'] == result['unit'] && r['minimum'] == 1 && (r['retailer'] ?? '') == '',
+            );
+            rates.add({
+              'unit': result['unit'],
+              'minimum': 1,
+              'pricePaise': packPrice,
+              'retailer': '',
+            });
           }
         }
       }
@@ -528,6 +555,7 @@ class _OptionDialogState extends State<_OptionDialog> {
                 decoration: const InputDecoration(
                   labelText: 'Price per selected unit',
                   prefixText: '₹ ',
+                  hintText: 'e.g. 99.50',
                 ),
                 validator: (v) => paise(v ?? '') == null ? 'Enter an amount' : null,
                 onSaved: (v) => row['pricePaise'] = paise(v!),
@@ -540,6 +568,25 @@ class _OptionDialogState extends State<_OptionDialog> {
                   helperText: 'Leave blank for everyone',
                 ),
                 onSaved: (v) => row['retailer'] = v!.trim(),
+              ),
+            ] else ...[
+              const SizedBox(height: 14),
+              TextFormField(
+                initialValue: '',
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Wholesale price for 1 pack (optional)',
+                  prefixText: '₹ ',
+                  hintText: 'e.g. 99.50',
+                ),
+                validator: (v) {
+                  final t = (v ?? '').trim();
+                  return t.isEmpty || paise(t) != null ? null : 'Enter a valid price';
+                },
+                onSaved: (v) {
+                  final t = (v ?? '').trim();
+                  if (t.isNotEmpty) row['pricePaise'] = paise(t);
+                },
               ),
             ],
           ],
