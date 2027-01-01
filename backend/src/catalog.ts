@@ -165,20 +165,17 @@ export class ProductsController {
           ]
         : undefined,
     };
-    const [total, items] = await this.db.$transaction(
-      [
-        this.db.product.count({ where }),
-        this.db.product.findMany({
-          where,
-          include: details(actor),
-          omit: hidden(actor),
-          orderBy: { nameKey: 'asc' },
-          take: limit,
-          skip: offset,
-        }),
-      ],
-      { isolationLevel: 'RepeatableRead' },
-    );
+    const [total, items] = await Promise.all([
+      this.db.product.count({ where }),
+      this.db.product.findMany({
+        where,
+        include: details(actor),
+        omit: hidden(actor),
+        orderBy: { nameKey: 'asc' },
+        take: limit,
+        skip: offset,
+      }),
+    ]);
     const suggestions =
       total === 0 &&
       query.q &&

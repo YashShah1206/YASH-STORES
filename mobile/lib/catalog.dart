@@ -10,12 +10,12 @@ import 'product_form.dart';
 import 'shared.dart';
 
 typedef Filter = ({String search, String status, int offset, String? category, String stock});
-final productsProvider = FutureProvider.autoDispose.family<ProductPage, Filter>(
+final productsProvider = FutureProvider.family<ProductPage, Filter>(
   (ref, f) => ref
       .watch(apiProvider)
       .products(f.search, f.status, f.offset, categoryId: f.category, stock: f.stock),
 );
-final summaryProvider = FutureProvider.autoDispose<Json>((ref) => ref.watch(apiProvider).summary());
+final summaryProvider = FutureProvider<Json>((ref) => ref.watch(apiProvider).summary());
 
 class CatalogScreen extends ConsumerStatefulWidget {
   const CatalogScreen({super.key, this.inventory = false, this.initialStock = 'all', this.select});
@@ -101,7 +101,7 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
               onChanged: (value) {
                 debounce?.cancel();
                 debounce = Timer(
-                  const Duration(milliseconds: 260),
+                  const Duration(milliseconds: 200),
                   () => setState(() {
                     query = value.trim();
                     offset = 0;

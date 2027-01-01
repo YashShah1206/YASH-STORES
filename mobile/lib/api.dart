@@ -35,8 +35,8 @@ class StoreApi extends ChangeNotifier {
   final _http = Dio(
     BaseOptions(
       baseUrl: _url,
-      connectTimeout: const Duration(seconds: 6),
-      receiveTimeout: const Duration(seconds: 12),
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 20),
       followRedirects: false,
     ),
   );

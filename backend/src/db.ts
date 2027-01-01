@@ -23,7 +23,10 @@ export class Database extends PrismaClient implements OnModuleInit, OnModuleDest
         connectionString: required('DATABASE_URL'),
         // Keep timestamps in UTC through Prisma. Sales reports choose the shop's day explicitly.
         options: '-c timezone=UTC',
-        connectionTimeoutMillis: 5000,
+        max: 10,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 8000,
+        keepAlive: true,
       }),
     });
   }
