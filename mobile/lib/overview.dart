@@ -115,7 +115,7 @@ class Overview extends ConsumerWidget {
           onRefresh: () => ref.refresh(summaryProvider.future),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 34),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 34),
             children: [
               Row(
                 children: [
