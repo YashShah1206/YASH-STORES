@@ -197,6 +197,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
     await tap('Review bill');
     expect(api.saved, isNull);
     await tap('Save invoice');

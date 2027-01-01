@@ -109,16 +109,19 @@ class _BillingState extends ConsumerState<BillingScreen> {
   }
 
   Future<void> add() async {
-    final item = await Navigator.push<Product>(
+    final allowOverride = ref.read(apiProvider).user!.canEdit;
+    await Navigator.push<void>(
       context,
       MaterialPageRoute(
-        builder: (ctx) => Scaffold(
-          appBar: AppBar(title: const Text('Add to bill')),
-          body: CatalogScreen(select: (p) => Navigator.pop(ctx, p)),
+        builder: (ctx) => _MultiAddScreen(
+          initialCount: cart.length,
+          allowOverride: allowOverride,
+          onAdd: (line) => addLineToCart(line),
+          cartCount: () => cart.length,
         ),
       ),
     );
-    if (item != null && mounted) await edit(item);
+    if (mounted) setState(() {});
   }
 
   Future<void> edit(Product p, [CartLine? old]) async {
@@ -485,6 +488,78 @@ class _BillingState extends ConsumerState<BillingScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _MultiAddScreen extends StatefulWidget {
+  const _MultiAddScreen({
+    required this.initialCount,
+    required this.allowOverride,
+    required this.onAdd,
+    required this.cartCount,
+  });
+  final int initialCount;
+  final bool allowOverride;
+  final String? Function(CartLine line) onAdd;
+  final int Function() cartCount;
+  @override
+  State<_MultiAddScreen> createState() => _MultiAddState();
+}
+
+class _MultiAddState extends State<_MultiAddScreen> {
+  late int count = widget.initialCount;
+
+  Future<void> pick(Product p) async {
+    final line = await showDialog<CartLine>(
+      context: context,
+      builder: (_) => _LineDialog(product: p, allowOverride: widget.allowOverride),
+    );
+    if (line == null || !mounted) return;
+    final err = widget.onAdd(line);
+    if (err != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(err)));
+      return;
+    }
+    setState(() => count = widget.cartCount());
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(milliseconds: 1400),
+          content: Text('Added ${p.name} · ${line.quantity} ${line.unit} ($count in bill)'),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(count > 0 ? 'Add products ($count in bill)' : 'Add products'),
+        actions: [
+          if (count > 0)
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Done'),
+            ),
+        ],
+      ),
+      bottomNavigationBar: count > 0
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.check_circle_outline),
+                  label: Text('Done  ·  $count item${count == 1 ? '' : 's'} in bill'),
+                ),
+              ),
+            )
+          : null,
+      body: CatalogScreen(select: pick),
     );
   }
 }
