@@ -119,98 +119,157 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            // Flagship full-width hero header matching Kamlesh Stores brand identity
+            // Fresh light-green casual curved hero header
             Container(
               width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [brandDeep, Color(0xFF0D3356), brandTeal],
-                  stops: [0.0, 0.55, 1.0],
+                  colors: [Color(0xFF167F3F), Color(0xFF28A75A), Color(0xFF52CE7C)],
+                  stops: [0.0, 0.54, 1.0],
                 ),
-                border: Border(bottom: BorderSide(color: brandMint, width: 3)),
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF22C55E).withValues(alpha: dark ? .18 : .22),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 16, 22, 52),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -36,
+                    top: -32,
+                    child: Container(
+                      width: 156,
+                      height: 156,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: .12),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: -28,
+                    bottom: -44,
+                    child: Container(
+                      width: 120,
+                      height: 120,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFFC5F9D5).withValues(alpha: .18),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: 64,
+                    bottom: 26,
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: .14),
+                      ),
+                    ),
+                  ),
+                  SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 16, 22, 54),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: .10),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: Colors.white.withValues(alpha: .18)),
-                            ),
-                            child: const StoreMark(size: 46),
-                          ),
-                          const Spacer(),
-                          PopupMenuButton<AppLang>(
-                            tooltip: t('language'),
-                            initialValue: lang,
-                            onSelected: ref.read(langProvider.notifier).setLang,
-                            itemBuilder: (_) => [
-                              for (final l in AppLang.values)
-                                PopupMenuItem(value: l, child: Text(l.nativeName)),
-                            ],
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: .12),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: Colors.white.withValues(alpha: .22)),
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: .18),
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: Colors.white.withValues(alpha: .28)),
+                                ),
+                                child: const StoreMark(size: 46),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.language_rounded, size: 16, color: Colors.white),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    lang.nativeName,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const Icon(
-                                    Icons.keyboard_arrow_down_rounded,
-                                    size: 16,
-                                    color: Colors.white,
-                                  ),
+                              const Spacer(),
+                              PopupMenuButton<AppLang>(
+                                tooltip: t('language'),
+                                initialValue: lang,
+                                onSelected: ref.read(langProvider.notifier).setLang,
+                                itemBuilder: (_) => [
+                                  for (final l in AppLang.values)
+                                    PopupMenuItem(value: l, child: Text(l.nativeName)),
                                 ],
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: .20),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(color: Colors.white.withValues(alpha: .32)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.language_rounded,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        lang.nativeName,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            t('app_name'),
+                            style: theme.textTheme.headlineLarge?.copyWith(
+                              color: Colors.white,
+                              fontSize: 30,
+                              letterSpacing: -.6,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: .18),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              t('store_type'),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFFF0FDF4),
+                                letterSpacing: .3,
                               ),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 24),
-                      Text(
-                        t('app_name'),
-                        style: theme.textTheme.headlineLarge?.copyWith(
-                          color: Colors.white,
-                          fontSize: 30,
-                          letterSpacing: -.6,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        t('store_type'),
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF9CF5E6),
-                          letterSpacing: .4,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
             // Elevated overlapping sign-in card
@@ -615,6 +674,8 @@ class Home extends ConsumerWidget {
     final paths = ['/home', '/products', '/billing', '/stock', '/settings'];
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        flexibleSpace: const CasualHeaderBackdrop(),
         titleSpacing: 16,
         title: Row(
           children: [
