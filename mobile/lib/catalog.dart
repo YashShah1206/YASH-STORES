@@ -276,34 +276,46 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
                 }
                 return RefreshIndicator(
                   onRefresh: () => ref.refresh(productsProvider(filter).future),
-                  child: ListView(
+                  child: GridView.builder(
                     key: ValueKey(filter),
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 94),
-                    children: [
-                      Text(
-                        '${data.total} ${data.total == 1 ? 'product' : 'products'}',
-                        style: theme.textTheme.labelLarge,
-                      ),
-                      const SizedBox(height: 6),
-                      for (final item in data.items)
-                        ProductCard(item, onTap: () => open(item), inventory: inventory),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          if (offset > 0)
-                            TextButton(
-                              onPressed: () => setState(() => offset -= 30),
-                              child: const Text('Previous'),
-                            ),
-                          if (offset + data.items.length < data.total)
-                            TextButton(
-                              onPressed: () => setState(() => offset += 30),
-                              child: const Text('Next 30'),
-                            ),
-                        ],
-                      ),
-                    ],
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      childAspectRatio: 0.72,
+                    ),
+                    itemCount: data.items.length + (offset > 0 || offset + data.items.length < data.total ? 1 : 0),
+                    itemBuilder: (ctx, i) {
+                      if (i == data.items.length) {
+                        return Card(
+                          margin: EdgeInsets.zero,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (offset > 0)
+                                TextButton(
+                                  onPressed: () => setState(() => offset -= 30),
+                                  child: const Text('Previous'),
+                                ),
+                              if (offset + data.items.length < data.total)
+                                TextButton(
+                                  onPressed: () => setState(() => offset += 30),
+                                  child: const Text('Next 30'),
+                                ),
+                            ],
+                          ),
+                        );
+                      }
+                      final item = data.items[i];
+                      return ProductCard(
+                        item,
+                        onTap: () => open(item),
+                        inventory: inventory,
+                        selecting: widget.select != null,
+                      );
+                    },
                   ),
                 );
               },
@@ -316,15 +328,21 @@ class _CatalogState extends ConsumerState<CatalogScreen> {
 }
 
 class ProductCard extends ConsumerWidget {
-  const ProductCard(this.item, {super.key, required this.onTap, this.inventory = false});
+  const ProductCard(
+    this.item, {
+    super.key,
+    required this.onTap,
+    this.inventory = false,
+    this.selecting = false,
+  });
   final Product item;
   final VoidCallback onTap;
   final bool inventory;
+  final bool selecting;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(langProvider);
     final colors = Theme.of(context).colorScheme;
-
     final low = item.stock <= item.minimum;
     final out = item.stock == 0;
     final tone = out
@@ -334,93 +352,89 @@ class ProductCard extends ConsumerWidget {
         : colors.primary;
     final theme = Theme.of(context).textTheme;
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(10),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              // Blinkit-style product image box with stock pill overlay
+              Stack(
                 children: [
-                  ProductIcon(item, size: 54),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          localizedProductName(item.name, item.aliases, lang),
-                          style: theme.titleMedium,
+                  Center(child: ProductIcon(item, size: 84)),
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: tone.withValues(alpha: .14),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        out ? 'OUT' : '${item.stock} ${item.baseUnit}',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: tone,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          [item.sku, ?item.brand, if (!item.active) 'Archived'].join('  ·  '),
-                          style: theme.bodySmall,
-                        ),
-                        if (item.aliases.isNotEmpty)
-                          Text(
-                            item.aliases.join(' / '),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.bodySmall,
-                          ),
-                      ],
+                      ),
                     ),
                   ),
-                  Icon(Icons.chevron_right_rounded, size: 19, color: colors.onSurfaceVariant),
                 ],
               ),
-              const Divider(height: 24),
-              Wrap(
-                spacing: 16,
-                runSpacing: 10,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              const SizedBox(height: 8),
+              Text(
+                localizedProductName(item.name, item.aliases, lang),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.titleSmall?.copyWith(fontWeight: FontWeight.w700, height: 1.2),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                [item.baseUnit, ?item.brand].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.bodySmall?.copyWith(fontSize: 11),
+              ),
+              const Spacer(),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  if (!inventory) ...[
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(tr(lang, 'wholesale'), style: theme.bodySmall),
-                        Text(
-                          '₹${rupees(item.wholesale)}',
-                          style: theme.titleMedium!.copyWith(color: colors.primary),
-                        ),
-                      ],
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(tr(lang, 'selling'), style: theme.bodySmall),
-                        Text(
-                          '₹${rupees(item.selling)} / ${item.baseUnit}',
-                          style: theme.titleSmall,
-                        ),
-                      ],
-                    ),
-                  ],
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: tone.withValues(alpha: .10),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                  Expanded(
                     child: Text(
-                      out
-                          ? tr(lang, 'out_of_stock')
-                          : "${item.stock} × ${item.baseUnit}${low ? ' · ${tr(lang, 'low_stock')}' : ''}",
-                      style: theme.labelMedium!.copyWith(color: tone, fontWeight: FontWeight.w700),
+                      inventory ? 'Min ${item.minimum}' : '₹${rupees(item.wholesale)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: colors.onSurface,
+                      ),
                     ),
                   ),
-                  if (inventory) Text('Minimum ${item.minimum}', style: theme.bodySmall),
-                  if (inventory)
-                    for (final p in item.packs)
-                      Text(
-                        "${item.stock ~/ p['factor']} full ${p['unit']}",
-                        style: theme.labelLarge,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: out ? Colors.grey.shade100 : colors.primaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: out ? Colors.grey.shade400 : colors.primary,
+                        width: 1.2,
                       ),
+                    ),
+                    child: Text(
+                      selecting ? 'ADD' : (inventory ? 'EDIT' : 'VIEW'),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        color: out ? Colors.grey.shade600 : colors.primary,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ],

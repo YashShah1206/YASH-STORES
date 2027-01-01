@@ -1059,25 +1059,25 @@ String invoiceHtml(Json invoice, {AppLang lang = AppLang.en}) {
   body { margin:0; color:#14343B; font:13px/1.45 Arial, sans-serif; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
   .sheet { border:1px solid #D7E4E3; }
   .header, .meta, .summary-wrap, .boxes, .footer { display:table; width:100%; table-layout:fixed; }
-  .header { background:#0B343A; color:white; border-bottom:4px solid #E5B969; padding:21px 22px; }
+  .header { background:#F8CB46; color:#1C1C1C; border-bottom:4px solid #0C831F; padding:21px 22px; }
   .header>div,.meta>div,.summary-left,.summary-right,.box-cell,.footer>div {display:table-cell;vertical-align:top}
   .header>div {vertical-align:middle}
   .brand-box { width:69px; }
-  .store-title { font-weight:800;font-size:26px;letter-spacing:-.6px; }
-  .muted {font-size:11px;color:#4B686A}
-  .header .muted {color:#C3E1DA}
+  .store-title { font-weight:900;font-size:26px;letter-spacing:-.6px;color:#1C1C1C; }
+  .muted {font-size:11px;color:#4B5563}
+  .header .muted {color:#3B3008}
   .right-box {width:29%;text-align:right}
-  .inv-badge,.section-title {font-size:11px;font-weight:bold;letter-spacing:1.4px;color:#F8D58E}
-  .inv-no {font-size:21px;font-weight:bold}
+  .inv-badge,.section-title {font-size:11px;font-weight:bold;letter-spacing:1.4px;color:#0C831F}
+  .inv-no {font-size:21px;font-weight:bold;color:#1C1C1C}
   .meta {padding:19px 24px}
   .meta>div {width:50%;padding-right:10px}
   .meta>div+div {border-left:1px solid #D7E4E3;padding-left:20px}
   .kv {font-size:12px;padding:2px 0}
   .kv b {font-size:10px;letter-spacing:.25px;color:#526B70}
   table.grid {border-collapse:collapse;width:100%;table-layout:fixed;}
-  .grid th {text-align:left;font-size:10.5px;letter-spacing:.35px;color:white;background:#006B5F}
-  .grid th,.grid td {padding:10px 8px;border-bottom:1px solid #D7E4E3}
-  .grid tbody tr:nth-child(even) {background:#F4F8F7}
+  .grid th {text-align:left;font-size:10.5px;letter-spacing:.35px;color:white;background:#0C831F}
+  .grid th,.grid td {padding:10px 8px;border-bottom:1px solid #E5E9EC}
+  .grid tbody tr:nth-child(even) {background:#F4F8F4}
   .grid .c {text-align:center} .grid .r {text-align:right}
   .grid td {font-size:12px;vertical-align:top}
   .grid td.r {font-size:12.5px}
@@ -1087,9 +1087,9 @@ String invoiceHtml(Json invoice, {AppLang lang = AppLang.en}) {
   .sum-row,.pay-row,.payable {display:table;width:100%;font-size:12px;padding:4px 0}
   .sum-row span,.pay-row span,.pay-row strong,.payable span {display:table-cell}
   .sum-row span:last-child,.pay-row strong,.payable span:last-child {text-align:right;font-weight:700}
-  .payable {margin-top:7px;background:#0B343A;color:white;border-radius:7px;padding:10px;font-weight:bold}
-  .payable span:last-child {color:#FFDF9B;font-size:16px}
-  .section-title {color:#006B5F;padding:0 20px 8px}
+  .payable {margin-top:7px;background:#0C831F;color:white;border-radius:7px;padding:10px;font-weight:bold}
+  .payable span:last-child {color:#F8CB46;font-size:16px}
+  .section-title {color:#0C831F;padding:0 20px 8px}
   .boxes {padding:6px 20px 18px}
   .box-cell {vertical-align:middle;width:50%}
   .dash-box {background:#F1F6F5;border-radius:10px;padding:13px 15px}
@@ -1238,19 +1238,19 @@ String thermalInvoiceHtml(Json invoice, {AppLang lang = AppLang.en}) {
   * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   body { margin: 0; font-family: Arial, sans-serif; font-size: 11px; color: #111; background: #fff; }
   tr,.net,.badge {break-inside:avoid} td{overflow-wrap:anywhere} .slip { border: 1px solid #0B343A; padding: 8px; max-width: 78mm; margin: 0 auto; }
-  .top { background: #0B343A; color: #fff; text-align: center; padding: 9px 6px; border-radius: 4px; border-bottom: 2.5px solid #F8D58E; }
-  .top svg {width:32px;height:32px} .top h1 { margin: 0; font-size: 17px; letter-spacing: 1px; }
-  .top div { font-size: 9.5px; margin-top: 2px; }
+  .top { background: #F8CB46; color: #1C1C1C; text-align: center; padding: 9px 6px; border-radius: 4px; border-bottom: 3px solid #0C831F; }
+  .top svg {width:32px;height:32px} .top h1 { margin: 0; font-size: 17px; letter-spacing: 0.6px; font-weight: 900; }
+  .top div { font-size: 9.5px; margin-top: 2px; color: #1C1C1C; }
   .meta { padding: 6px 2px; border-bottom: 1.5px dashed #555; font-size: 10px; line-height: 1.45; }
   table { width: 100%; border-collapse: collapse; margin-top: 6px; }
-  th { background: #E2F3EF; border-top: 1px solid #006B5F; border-bottom: 1px solid #006B5F; padding: 4px 3px; font-size: 9.5px; text-align: left; }
+  th { background: #E6F5E8; border-top: 1px solid #0C831F; border-bottom: 1px solid #0C831F; padding: 4px 3px; font-size: 9.5px; text-align: left; color: #0C831F; }
   td { border-bottom: 1px dotted #aaa; padding: 4px 3px; vertical-align: top; font-size: 10px; }
   .r { text-align: right; white-space: nowrap; }
   .muted { color: #555; font-size: 8.5px; }
   .row { display: table; width: 100%; padding: 2px 2px; font-size: 10.5px; }
   .row span { display: table-cell; }
   .row span:last-child { text-align: right; }
-  .net { background: #E2F3EF; border-top: 1.5px solid #006B5F; border-bottom: 1.5px solid #006B5F; padding: 6px 4px; margin: 6px 0; font-weight: bold; font-size: 13px; color: #006B5F; }
+  .net { background: #E6F5E8; border-top: 1.5px solid #0C831F; border-bottom: 1.5px solid #0C831F; padding: 6px 4px; margin: 6px 0; font-weight: bold; font-size: 13px; color: #0C831F; }
   .badge { text-align: center; font-weight: bold; padding: 4px; border-radius: 4px; margin-top: 6px; font-size: 10.5px; border: 1.5px dashed ${isCancelled || duePaise > 0 ? '#b71c1c' : '#006B5F'}; color: ${isCancelled || duePaise > 0 ? '#b71c1c' : '#006B5F'}; background: ${isCancelled || duePaise > 0 ? '#ffebee' : '#f1f8e9'}; }
   .save { text-align: center; font-weight: bold; color: #006B5F; background: #E2F3EF; padding: 4px; margin-top: 6px; font-size: 10px; border-radius: 4px; }
   .foot { text-align: center; font-size: 9.5px; margin-top: 8px; padding-top: 6px; border-top: 1px dashed #666; }

@@ -1,29 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 
-const ink = Color(0xFF0B343A);
-const jade = Color(0xFF006B5F);
-const brass = Color(0xFFF8D58E);
-const seaGlass = Color(0xFF8BE3C7);
+const ink = Color(0xFF1C1C1C);
+const jade = Color(0xFF0C831F);
+const brass = Color(0xFFF8CB46);
+const seaGlass = Color(0xFF53C265);
 
 ThemeData storeTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final surface = dark ? const Color(0xff152d30) : Colors.white;
-  final bg = dark ? const Color(0xff0b1c20) : const Color(0xffF3F6F6);
-  final line = dark ? const Color(0xff30484C) : const Color(0xffDCE5E5);
+  final surface = dark ? const Color(0xff1A1F1C) : Colors.white;
+  final bg = dark ? const Color(0xff101412) : const Color(0xffF4F6F8);
+  final line = dark ? const Color(0xff2B342E) : const Color(0xffE5E9EC);
   final accent = dark ? seaGlass : jade;
   final colors = ColorScheme.fromSeed(seedColor: jade, brightness: brightness).copyWith(
     primary: accent,
     onPrimary: dark ? ink : Colors.white,
+    secondary: brass,
+    onSecondary: ink,
     surface: surface,
     surfaceContainerLow: surface,
-    onSurface: dark ? const Color(0xffECF6F5) : const Color(0xff102F37),
-    onSurfaceVariant: dark ? const Color(0xffB7CDCD) : const Color(0xff536C72),
-    primaryContainer: dark ? const Color(0xff184A46) : const Color(0xffDAF4EC),
+    onSurface: dark ? const Color(0xffF2F5F3) : ink,
+    onSurfaceVariant: dark ? const Color(0xffA9B5AE) : const Color(0xff666666),
+    primaryContainer: dark ? const Color(0xff183D1F) : const Color(0xffE6F5E8),
     onPrimaryContainer: dark ? seaGlass : jade,
     outlineVariant: line,
-    secondaryContainer: dark ? const Color(0xff22524B) : const Color(0xffDCF2EB),
-    onSecondaryContainer: dark ? seaGlass : jade,
-    tertiary: dark ? brass : const Color(0xff915810),
+    secondaryContainer: dark ? const Color(0xff423613) : const Color(0xffFFF6D6),
+    onSecondaryContainer: dark ? brass : ink,
+    tertiary: dark ? brass : const Color(0xffB26A00),
   );
   final base = ThemeData(useMaterial3: true, colorScheme: colors);
   final type = base.textTheme;
@@ -55,20 +57,20 @@ ThemeData storeTheme(Brightness brightness) {
       bodySmall: type.bodySmall!.copyWith(color: colors.onSurfaceVariant),
     ),
     appBarTheme: AppBarThemeData(
-      backgroundColor: bg,
-      foregroundColor: colors.onSurface,
+      backgroundColor: dark ? const Color(0xFF1A1F1C) : brass,
+      foregroundColor: dark ? Colors.white : ink,
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      toolbarHeight: 64,
+      toolbarHeight: 62,
       titleTextStyle: TextStyle(
         fontFamily: 'Roboto',
-        color: colors.onSurface,
-        fontWeight: FontWeight.w800,
-        fontSize: 21,
-        letterSpacing: -.45,
+        color: dark ? Colors.white : ink,
+        fontWeight: FontWeight.w900,
+        fontSize: 20,
+        letterSpacing: -.4,
       ),
-      actionsIconTheme: IconThemeData(color: accent, size: 23),
+      actionsIconTheme: IconThemeData(color: dark ? brass : ink, size: 23),
     ),
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
@@ -315,7 +317,7 @@ class StorePanel extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xff0B303A), Color(0xff075A55)],
+          colors: [Color(0xff1B241D), Color(0xff0C831F)],
         ),
       ),
       child: InkWell(
@@ -328,8 +330,8 @@ class StorePanel extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [Color(0xF00B343A), Color(0xD50A4044), Color(0x100B343A)],
-                      stops: [0, .48, .84],
+                      colors: [Color(0xEE18211A), Color(0xCC0D5A1C), Color(0x100C831F)],
+                      stops: [0, .5, .88],
                     ),
                   ),
                 ),
